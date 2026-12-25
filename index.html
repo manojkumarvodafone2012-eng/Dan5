@@ -1,276 +1,163 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#080a12">
-
-<title>DAN.5 — Imagine What's Next</title>
+<meta name="theme-color" content="#dff3ff">
+<title>DAN.5 — Imagine More</title>
 
 <style>
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  font-family:Arial,sans-serif;
+  background:#f0f8ff;
+  color:#152b43;
+  overflow-x:hidden;
 }
-
-html {
-  scroll-behavior: smooth;
+header{
+  height:76px;padding:0 7%;
+  display:flex;align-items:center;
+  justify-content:space-between;
+  background:#ffffffdd;
+  backdrop-filter:blur(15px);
+  position:sticky;top:0;z-index:10;
+  border-bottom:1px solid #dceaf5;
 }
-
-body {
-  background: #080a12;
-  color: #f5f6fa;
-  font-family: Arial, sans-serif;
-  overflow-x: hidden;
+.logo{font-size:29px;font-weight:900;letter-spacing:-2px}
+.logo span{color:#258be9}
+nav{display:flex;gap:27px}
+nav a{
+  color:#43566c;text-decoration:none;
+  font-size:14px;font-weight:600;
 }
-
-:root {
-  --accent: #b9ff65;
-  --muted: #9299a9;
-  --panel: #111522;
+nav a:hover{color:#258be9}
+.hero{
+  min-height:650px;
+  padding:70px 8%;
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  align-items:center;
+  gap:30px;
+  background:linear-gradient(135deg,#e7f6ff,#f5f8ff 60%,#d7ecff);
+  position:relative;
+  overflow:hidden;
 }
-
-header {
-  height: 82px;
-  padding: 0 8%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid #202431;
+.hero:before{
+  content:"";position:absolute;
+  width:400px;height:400px;
+  background:#a9ddff;border-radius:50%;
+  filter:blur(90px);opacity:.5;
+  right:5%;top:10%;
 }
-
-.logo {
-  font-size: 29px;
-  font-weight: 900;
-  letter-spacing: -2px;
+.tag{
+  display:inline-block;
+  background:white;color:#258be9;
+  padding:10px 17px;border-radius:30px;
+  font-size:11px;font-weight:bold;
+  letter-spacing:2px;
+  box-shadow:0 5px 20px #9cc9e533;
 }
-
-.logo span {
-  color: var(--accent);
+h1{
+  font-size:clamp(48px,7vw,83px);
+  line-height:1.04;letter-spacing:-4px;
+  margin-top:25px;
 }
-
-nav {
-  display: flex;
-  gap: 30px;
+h1 span{color:#258be9}
+.intro{
+  color:#60758b;line-height:1.8;
+  max-width:440px;margin-top:22px;
+  font-size:16px;
 }
-
-nav a {
-  color: #c5c9d2;
-  text-decoration: none;
-  font-size: 14px;
+.btn{
+  display:inline-block;margin-top:30px;
+  background:#258be9;color:white;
+  text-decoration:none;font-weight:bold;
+  padding:16px 25px;border-radius:10px;
+  box-shadow:0 9px 22px #258be944;
+  transition:.25s;
 }
-
-nav a:hover {
-  color: var(--accent);
+.btn:hover{transform:translateY(-4px)}
+.art{
+  position:relative;z-index:1;
+  display:flex;justify-content:center;
+  align-items:center;
 }
-
-.hero {
-  min-height: 660px;
-  padding: 100px 20px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  text-align: center;
-  position: relative;
-  overflow: hidden;
+.art svg{width:100%;max-width:440px;height:auto}
+.section{
+  padding:85px 8%;text-align:center;
 }
-
-.orb {
-  position: absolute;
-  width: 300px;
-  height: 300px;
-  border-radius: 50%;
-  background: var(--accent);
-  filter: blur(150px);
-  opacity: .13;
-  animation: pulse 5s infinite alternate;
+.label{
+  color:#258be9;font-size:12px;
+  font-weight:bold;letter-spacing:3px;
 }
-
-@keyframes pulse {
-  from { transform: scale(.8); }
-  to { transform: scale(1.3); }
+.section h2{
+  font-size:clamp(32px,5vw,48px);
+  margin-top:15px;
 }
-
-.tag {
-  border: 1px solid #39452e;
-  color: var(--accent);
-  padding: 10px 18px;
-  border-radius: 30px;
-  font-size: 11px;
-  letter-spacing: 3px;
-  margin-bottom: 30px;
-  z-index: 1;
+.sub{
+  color:#71849a;line-height:1.8;
+  max-width:550px;margin:15px auto 0;
 }
-
-h1 {
-  font-size: clamp(65px, 12vw, 125px);
-  line-height: .95;
-  letter-spacing: -8px;
-  z-index: 1;
+.cards{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:22px;margin-top:45px;
+  text-align:left;
 }
-
-h1 span {
-  color: var(--accent);
+.card{
+  background:white;border:1px solid #dfedf8;
+  padding:30px;border-radius:18px;
+  box-shadow:0 12px 35px #aac8df22;
+  transition:.3s;
 }
-
-.hero p {
-  color: var(--muted);
-  max-width: 520px;
-  line-height: 1.8;
-  margin-top: 28px;
-  font-size: 16px;
-  z-index: 1;
+.card:hover{transform:translateY(-7px)}
+.icon{
+  width:48px;height:48px;
+  display:grid;place-items:center;
+  background:#e4f3ff;border-radius:13px;
+  color:#258be9;font-size:24px;
 }
-
-.primary-btn {
-  display: inline-block;
-  margin-top: 35px;
-  padding: 16px 27px;
-  background: var(--accent);
-  color: #080a12;
-  font-weight: bold;
-  text-decoration: none;
-  border-radius: 7px;
-  z-index: 1;
-  transition: .25s;
+.card h3{margin-top:23px;font-size:21px}
+.card p{
+  color:#71849a;font-size:14px;
+  line-height:1.8;margin-top:12px;
 }
-
-.primary-btn:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 10px 35px #b9ff6533;
+.banner{
+  margin:10px 8% 80px;
+  padding:65px 20px;text-align:center;
+  background:linear-gradient(120deg,#258be9,#64b9fa);
+  border-radius:22px;color:white;
 }
-
-.section {
-  padding: 90px 8%;
+.banner h2{font-size:clamp(30px,5vw,48px)}
+.banner p{margin-top:15px;line-height:1.7;color:#e6f5ff}
+.banner a{
+  display:inline-block;margin-top:25px;
+  padding:14px 24px;border-radius:9px;
+  background:white;color:#258be9;
+  text-decoration:none;font-weight:bold;
 }
-
-.section-label {
-  color: var(--accent);
-  font-size: 12px;
-  letter-spacing: 3px;
+footer{
+  padding:30px 8%;display:flex;
+  justify-content:space-between;gap:15px;
+  color:#71849a;font-size:13px;
+  border-top:1px solid #dceaf5;
 }
-
-.section h2 {
-  font-size: clamp(32px, 5vw, 52px);
-  margin-top: 18px;
-  letter-spacing: -2px;
-}
-
-.section-intro {
-  color: var(--muted);
-  margin-top: 15px;
-  line-height: 1.7;
-  max-width: 550px;
-}
-
-.cards {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
-  margin-top: 45px;
-}
-
-.card {
-  background: var(--panel);
-  border: 1px solid #252a39;
-  border-radius: 14px;
-  padding: 30px;
-  min-height: 205px;
-  transition: .3s;
-}
-
-.card:hover {
-  transform: translateY(-7px);
-  border-color: var(--accent);
-}
-
-.card .number {
-  color: var(--accent);
-  font-size: 13px;
-}
-
-.card h3 {
-  margin-top: 28px;
-  font-size: 22px;
-}
-
-.card p {
-  color: var(--muted);
-  margin-top: 12px;
-  line-height: 1.7;
-  font-size: 14px;
-}
-
-.banner {
-  margin: 20px 8% 90px;
-  padding: 65px 25px;
-  text-align: center;
-  background: linear-gradient(120deg, #172019, #111522);
-  border: 1px solid #35432e;
-  border-radius: 18px;
-}
-
-.banner h2 {
-  font-size: clamp(30px, 5vw, 48px);
-}
-
-.banner p {
-  color: var(--muted);
-  margin-top: 15px;
-  line-height: 1.7;
-}
-
-footer {
-  border-top: 1px solid #202431;
-  padding: 35px 8%;
-  display: flex;
-  justify-content: space-between;
-  gap: 20px;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-@media(max-width: 700px) {
-  header {
-    padding: 0 20px;
-    height: 70px;
+@media(max-width:750px){
+  header{padding:0 20px}
+  nav{gap:12px}
+  nav a{font-size:11px}
+  .hero{
+    grid-template-columns:1fr;
+    text-align:center;padding:65px 22px;
   }
-
-  nav {
-    gap: 13px;
-  }
-
-  nav a {
-    font-size: 11px;
-  }
-
-  .hero {
-    min-height: 570px;
-  }
-
-  h1 {
-    letter-spacing: -4px;
-  }
-
-  .cards {
-    grid-template-columns: 1fr;
-  }
-
-  .section {
-    padding: 70px 22px;
-  }
-
-  .banner {
-    margin: 10px 20px 65px;
-  }
-
-  footer {
-    flex-direction: column;
-    text-align: center;
-  }
+  .intro{margin-left:auto;margin-right:auto}
+  h1{letter-spacing:-3px}
+  .art svg{max-width:320px}
+  .cards{grid-template-columns:1fr}
+  .section{padding:70px 22px}
+  .banner{margin:10px 20px 60px}
+  footer{flex-direction:column;text-align:center}
 }
 </style>
 </head>
@@ -279,96 +166,105 @@ footer {
 
 <header>
   <div class="logo">DAN<span>.</span>5</div>
-
   <nav>
     <a href="#home">Home</a>
-    <a href="#vision">Vision</a>
+    <a href="#about">About</a>
     <a href="#future">Future</a>
   </nav>
 </header>
 
 <main>
-
 <section class="hero" id="home">
-  <div class="orb"></div>
 
-  <div class="tag">INDEPENDENT TECHNOLOGY VISION</div>
+  <div>
+    <div class="tag">A NEW DIGITAL ADVENTURE</div>
 
-  <h1>Imagine<br><span>What's Next.</span></h1>
+    <h1>Dream.<br>Create.<br><span>Explore.</span></h1>
 
-  <p>
-    A new vision. A new direction.
-    We believe the future is built by
-    those who dare to imagine it.
-  </p>
+    <p class="intro">
+      Welcome to DAN.5 — where imagination
+      meets technology. A new journey is
+      beginning, and the possibilities are endless.
+    </p>
 
-  <a href="#vision" class="primary-btn">
-    Discover DAN.5 ↗
-  </a>
+    <a class="btn" href="#about">Explore DAN.5 ↗</a>
+  </div>
+
+  <div class="art">
+    <svg viewBox="0 0 440 450" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="220" cy="220" r="190" fill="#c5eaff"/>
+      <circle cx="220" cy="220" r="155" fill="#e8f7ff"/>
+      <path d="M35 340 Q220 260 405 340 L405 450 L35 450Z" fill="#a6d8f8"/>
+      <path d="M60 335 L105 230 L150 335Z" fill="#9bc9eb"/>
+      <path d="M290 330 L340 200 L390 330Z" fill="#8fc1e8"/>
+      <circle cx="340" cy="85" r="27" fill="#fff4ba"/>
+      <path d="M90 380 L90 270 L125 270 L125 380 M330 380 L330 250 L365 250 L365 380" fill="#83b9e4"/>
+      <path d="M125 175 Q115 65 225 75 Q325 75 305 205 L285 250 L135 240Z" fill="#263b5b"/>
+      <ellipse cx="220" cy="200" rx="76" ry="91" fill="#ffdbbf"/>
+      <path d="M145 174 Q145 75 235 91 Q290 94 295 165 L265 140 L240 113 L215 150 L185 120 L160 185Z" fill="#243653"/>
+      <path d="M153 190 Q175 165 197 190" stroke="#263b5b" stroke-width="8" fill="none"/>
+      <path d="M242 190 Q265 165 284 190" stroke="#263b5b" stroke-width="8" fill="none"/>
+      <ellipse cx="183" cy="205" rx="12" ry="16" fill="#398bd4"/>
+      <ellipse cx="255" cy="205" rx="12" ry="16" fill="#398bd4"/>
+      <circle cx="186" cy="202" r="5" fill="white"/>
+      <circle cx="258" cy="202" r="5" fill="white"/>
+      <path d="M205 245 Q220 258 238 245" stroke="#d77d75" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <path d="M150 270 Q220 245 290 270 L335 450 L105 450Z" fill="#236eb6"/>
+      <path d="M180 280 L220 330 L260 280" fill="#ffffff"/>
+      <path d="M105 450 Q120 345 160 320 L190 450Z" fill="#194d88"/>
+      <path d="M335 450 Q320 345 280 320 L250 450Z" fill="#194d88"/>
+      <rect x="184" y="335" width="72" height="52" rx="9" fill="#102d4c" stroke="#a8dcff" stroke-width="3"/>
+      <path d="M198 360 L211 371 L241 348" stroke="#8de1ff" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <path d="M50 125 L70 105 M70 125 L50 105" stroke="#258be9" stroke-width="4" stroke-linecap="round"/>
+      <path d="M360 155 L380 135 M380 155 L360 135" stroke="#258be9" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="80" cy="210" r="6" fill="#258be9"/>
+      <circle cx="365" cy="260" r="7" fill="#258be9"/>
+    </svg>
+  </div>
+
 </section>
 
-<section class="section" id="vision">
-
-  <div class="section-label">OUR VISION</div>
-
-  <h2>Beyond the ordinary.</h2>
-
-  <p class="section-intro">
-    DAN.5 is an emerging technology brand
-    with a vision to explore new possibilities
-    across the digital world.
+<section class="section" id="about">
+  <div class="label">WELCOME TO DAN.5</div>
+  <h2>Ideas have no limits.</h2>
+  <p class="sub">
+    We are building a technology vision
+    that explores creativity, connection
+    and new digital possibilities.
   </p>
 
   <div class="cards">
-
     <div class="card">
-      <div class="number">01 / CONNECT</div>
+      <div class="icon">✦</div>
       <h3>Social World</h3>
-      <p>
-        Bringing people, ideas and communities
-        closer through digital experiences.
-      </p>
+      <p>Connect people and communities through new digital experiences.</p>
     </div>
 
     <div class="card">
-      <div class="number">02 / CREATE</div>
-      <h3>Creative Technology</h3>
-      <p>
-        Exploring new ways to create,
-        build and share ideas.
-      </p>
+      <div class="icon">◈</div>
+      <h3>Artificial Intelligence</h3>
+      <p>Explore intelligent tools and creative technology.</p>
     </div>
 
     <div class="card">
-      <div class="number">03 / INNOVATE</div>
-      <h3>Future Innovation</h3>
-      <p>
-        Discovering possibilities in software,
-        AI and emerging technologies.
-      </p>
+      <div class="icon">⌘</div>
+      <h3>Digital Innovation</h3>
+      <p>Discover ideas that can shape tomorrow's technology.</p>
     </div>
-
   </div>
 </section>
 
 <section class="banner" id="future">
-  <h2>The future is not given.<br>It's created.</h2>
-
-  <p>
-    DAN.5 — A vision in progress.
-  </p>
-
-  <a href="#home" class="primary-btn">
-    Back to Top ↑
-  </a>
+  <h2>Your imagination starts here.</h2>
+  <p>DAN.5 — A new journey in technology.</p>
+  <a href="#home">Back to Home ↑</a>
 </section>
-
 </main>
 
 <footer>
   <div class="logo">DAN<span>.</span>5</div>
-  <div>© 2026 DAN.5. All rights reserved.</div>
-  <div>Building What's Next.</div>
+  <div>© 2026 DAN.5</div>
+  <div>Imagine More. Create More.</div>
 </footer>
 
 </body>
