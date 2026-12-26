@@ -61,11 +61,11 @@ button,input,textarea{font:inherit}button{cursor:pointer}.topbar{height:68px;dis
       <div class="card panel"><div class="eyebrow">UPDATES</div><h1>Notifications</h1><div class="empty">♡<br>No new notifications yet.</div></div>
     </section>
     <section id="profile" class="page">
-      <div class="card panel"><div class="profile-cover"></div><div class="profile-row"><div class="profile-avatar">D</div><div><h2 id="profileName" style="margin-bottom:4px">DAN.5 User</h2><span id="profileEmail" class="muted">Not signed in</span></div></div><p class="muted" style="padding:0 18px">Your DAN.5 account status appears here. Profile editing will be added later. Posts and profile content are not yet stored in a shared database.</p><div class="gridcards"><div class="tile"><b id="postCount">2</b><p>Posts in this demo</p></div><div class="tile"><b>0</b><p>Followers</p></div></div></div>
+      <div class="card panel"><div class="profile-cover"></div><div class="profile-row"><div class="profile-avatar">D</div><div><h2 id="profileName" style="margin-bottom:4px">DAN.5 User</h2><div id="profileUsername" class="muted">@username</div><span id="profileEmail" class="muted">Not signed in</span></div></div><p class="muted" style="padding:0 18px">Your DAN.5 account status appears here. Profile editing will be added later. Posts and profile content are not yet stored in a shared database.</p><div class="gridcards"><div class="tile"><b id="postCount">2</b><p>Posts in this demo</p></div><div class="tile"><b>0</b><p>Followers</p></div></div></div>
     </section>
   </main>
   <aside class="rightbar">
-    <div class="profile-mini"><div class="avatar">D</div><div><b>DAN.5 User</b><div class="muted">@your_username</div></div></div>
+    <div class="profile-mini"><div class="avatar">D</div><div><b id="miniProfileName">DAN.5 User</b><div class="muted" id="miniProfileUsername">@username</div></div></div>
     <div class="feature"><b>About DAN.5</b><br>A new place to connect, create and share.</div>
     <div class="feature"><b>Coming next</b><br>Real accounts, image uploads, comments, follows and video hosting.</div>
     <div class="feature"><b>Prototype status</b><br>Buttons and post creation are demo interactions. Data is not stored on a server.</div>
@@ -91,21 +91,135 @@ const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_5S2AocJUlEu_h74vxnagYg_zB_eltDg
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 let authMode = 'login';
 let currentUser = null;
-function openAuth(){document.getElementById('authModal').classList.add('open');document.getElementById('authMessage').textContent='';}
-function closeAuth(){document.getElementById('authModal').classList.remove('open');}
-function toggleAuthMode(){authMode=authMode==='login'?'signup':'login';document.getElementById('authTitle').textContent=authMode==='login'?'Login to DAN.5':'Create your DAN.5 account';document.getElementById('authSubmitBtn').textContent=authMode==='login'?'Login':'Sign up';document.getElementById('authSwitchText').textContent=authMode==='login'?'New to DAN.5?':'Already have an account?';document.getElementById('authSwitchBtn').textContent=authMode==='login'?'Create account':'Login';document.getElementById('authPassword').autocomplete=authMode==='login'?'current-password':'new-password';document.getElementById('authMessage').textContent='';}
-function updateAuthUI(user){currentUser=user||null;const signedIn=!!currentUser;document.getElementById('authStatus').textContent=signedIn?currentUser.email:'Not signed in';document.getElementById('authOpenBtn').style.display=signedIn?'none':'inline-block';document.getElementById('logoutBtn').style.display=signedIn?'inline-block':'none';document.getElementById('profileName').textContent=signedIn?(currentUser.user_metadata?.display_name||'DAN.5 User'):'DAN.5 User';document.getElementById('profileEmail').textContent=signedIn?currentUser.email:'Not signed in';}
-async function submitAuth(){const email=document.getElementById('authEmail').value.trim();const password=document.getElementById('authPassword').value;const msg=document.getElementById('authMessage');const btn=document.getElementById('authSubmitBtn');if(!email||!password){msg.textContent='Email aur password dono bharo.';return;}if(password.length<6){msg.textContent='Password kam se kam 6 characters ka hona chahiye.';return;}btn.disabled=true;btn.textContent='Please wait...';msg.textContent='';try{if(authMode==='signup'){const {data,error}=await supabaseClient.auth.signUp({email,password});if(error)throw error;if(data.session){updateAuthUI(data.user);closeAuth();alert('DAN.5 account created.');}else{msg.textContent='Account request sent. Apne email inbox mein confirmation link check karo; confirm karne ke baad login karo.';}}else{const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});if(error)throw error;updateAuthUI(data.user);closeAuth();alert('Login successful.');}}catch(error){msg.textContent=error.message||'Login/signup nahi ho paya. Dobara try karo.';}finally{btn.disabled=false;btn.textContent=authMode==='login'?'Login':'Sign up';}}
-async function signOutUser(){const {error}=await supabaseClient.auth.signOut();if(error){alert(error.message);return;}updateAuthUI(null);alert('Logout successful.');}
-supabaseClient.auth.getSession().then(({data,error})=>{if(error)console.error(error);updateAuthUI(data?.session?.user||null);});
-supabaseClient.auth.onAuthStateChange((_event,session)=>updateAuthUI(session?.user||null));
-function showPage(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));const page=document.getElementById(id);if(page)page.classList.add('active');document.querySelectorAll('.navbtn').forEach(b=>b.classList.toggle('active',b.dataset.page===id));window.scrollTo({top:0,behavior:'smooth'});}
-function openCreate(){document.getElementById('createModal').classList.add('open');}
-function closeCreate(){document.getElementById('createModal').classList.remove('open');}
-function addPost(){const box=document.getElementById('postText');const text=box.value.trim();if(!text){alert('Please write something first.');return;}const article=document.createElement('article');article.className='card post';const head=document.createElement('div');head.className='post-head';head.innerHTML='<div class="avatar">D</div><div><b>DAN.5 User</b><small>@your_username · Just now</small></div>';const para=document.createElement('p');para.textContent=text;const actions=document.createElement('div');actions.className='post-actions';actions.innerHTML='<button onclick="likePost(this)">♡ Like</button><button onclick="alert(\'Comments demo: comments will be added in a future update.\')">Comment</button><button onclick="sharePost()">Share</button><button onclick="savePost(this)">Save</button>';article.append(head,para,actions);document.getElementById('feed').prepend(article);box.value='';closeCreate();document.getElementById('postCount').textContent=Number(document.getElementById('postCount').textContent)+1;showPage('home');}
-function likePost(btn){const liked=btn.classList.toggle('liked');btn.textContent=liked?'♥ Liked':'♡ Like';}
-function savePost(btn){const saved=btn.dataset.saved==='yes';btn.dataset.saved=saved?'no':'yes';btn.textContent=saved?'Save':'✓ Saved';}
-function sharePost(){if(navigator.share){navigator.share({title:'DAN.5',text:'Check out DAN.5 — Connect • Create • Share'}).catch(()=>{});}else if(navigator.clipboard){navigator.clipboard.writeText(location.href).then(()=>alert('Website link copied.'));}else{alert('DAN.5 — Connect • Create • Share');}}
-</script>
-</body>
-</html>
+let currentProfile = null;
+
+function openAuth(){
+  document.getElementById('authModal').classList.add('open');
+  document.getElementById('authMessage').textContent='';
+}
+function closeAuth(){
+  document.getElementById('authModal').classList.remove('open');
+}
+function toggleAuthMode(){
+  authMode=authMode==='login'?'signup':'login';
+  document.getElementById('authTitle').textContent=authMode==='login'?'Login to DAN.5':'Create your DAN.5 account';
+  document.getElementById('authSubmitBtn').textContent=authMode==='login'?'Login':'Sign up';
+  document.getElementById('authSwitchText').textContent=authMode==='login'?'New to DAN.5?':'Already have an account?';
+  document.getElementById('authSwitchBtn').textContent=authMode==='login'?'Create account':'Login';
+  document.getElementById('authPassword').autocomplete=authMode==='login'?'current-password':'new-password';
+  document.getElementById('authMessage').textContent='';
+}
+
+function updateAuthUI(user){
+  currentUser=user||null;
+  const signedIn=!!currentUser;
+  document.getElementById('authStatus').textContent=signedIn?currentUser.email:'Not signed in';
+  document.getElementById('authOpenBtn').style.display=signedIn?'none':'inline-block';
+  document.getElementById('logoutBtn').style.display=signedIn?'inline-block':'none';
+  document.getElementById('profileName').textContent=signedIn?'Loading profile...':'DAN.5 User';
+  document.getElementById('profileUsername').textContent=signedIn?'@loading':'@username';
+  document.getElementById('profileEmail').textContent=signedIn?currentUser.email:'Not signed in';
+
+  if(!signedIn){
+    currentProfile=null;
+    document.getElementById('miniProfileName').textContent='DAN.5 User';
+    document.getElementById('miniProfileUsername').textContent='@username';
+  }
+}
+
+async function loadOrCreateProfile(user){
+  if(!user) return;
+
+  const baseName=(user.email||'user')
+    .split('@')[0]
+    .toLowerCase()
+    .replace(/[^a-z0-9_]/g,'')
+    .slice(0,18)||'user';
+
+  const generatedUsername=baseName+'_'+user.id.slice(0,6);
+
+  let {data:profile,error}=await supabaseClient
+    .from('profiles')
+    .select('*')
+    .eq('id',user.id)
+    .maybeSingle();
+
+  if(error){
+    console.error('Profile load error:',error.message);
+    document.getElementById('profileName').textContent='Profile unavailable';
+    return;
+  }
+
+  if(!profile){
+    const {data:created,error:createError}=await supabaseClient
+      .from('profiles')
+      .insert({
+        id:user.id,
+        username:generatedUsername,
+        display_name:user.user_metadata?.display_name||baseName
+      })
+      .select()
+      .single();
+
+    if(createError){
+      const retry=await supabaseClient
+        .from('profiles')
+        .select('*')
+        .eq('id',user.id)
+        .maybeSingle();
+
+      if(retry.error||!retry.data){
+        console.error('Profile create error:',createError.message);
+        document.getElementById('profileName').textContent='Profile could not be created';
+        return;
+      }
+      profile=retry.data;
+    }else{
+      profile=created;
+    }
+  }
+
+  currentProfile=profile;
+  const displayName=profile.display_name||'DAN.5 User';
+  const username=profile.username||generatedUsername;
+
+  document.getElementById('profileName').textContent=displayName;
+  document.getElementById('profileUsername').textContent='@'+username;
+  document.getElementById('miniProfileName').textContent=displayName;
+  document.getElementById('miniProfileUsername').textContent='@'+username;
+}
+
+async function submitAuth(){
+  const email=document.getElementById('authEmail').value.trim();
+  const password=document.getElementById('authPassword').value;
+  const msg=document.getElementById('authMessage');
+  const btn=document.getElementById('authSubmitBtn');
+
+  if(!email||!password){
+    msg.textContent='Email aur password dono bharo.';
+    return;
+  }
+  if(password.length<6){
+    msg.textContent='Password kam se kam 6 characters ka hona chahiye.';
+    return;
+  }
+
+  btn.disabled=true;
+  btn.textContent='Please wait...';
+  msg.textContent='';
+
+  try{
+    if(authMode==='signup'){
+      const {data,error}=await supabaseClient.auth.signUp({email,password});
+      if(error) throw error;
+
+      if(data.session){
+        updateAuthUI(data.user);
+        await loadOrCreateProfile(data.user);
+        closeAuth();
+        alert('DAN.5 account created.');
+      }else{
+        msg.textContent='Account request sent. Apne email inbox mein confirmation link check karo; confirm karne ke baad login karo.';
+      }
+    }else{
+      const {data,error}=await supabaseClient.auth.signInWithPassword({emai
