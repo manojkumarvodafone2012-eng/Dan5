@@ -3,249 +3,135 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#07111f">
 <title>DAN.5 — Connect • Create • Share</title>
+<meta name="theme-color" content="#071426">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{--bg:#07111f;--panel:#0d1b2d;--panel2:#10243a;--line:#1d3855;--blue:#168cff;--cyan:#35d8ff;--text:#f4f8ff;--muted:#9db0c7}
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(circle at 50% -20%,#123c68 0,#07111f 42%);color:var(--text);font-family:Arial,Helvetica,sans-serif}
-button,input,textarea{font:inherit}button{cursor:pointer}.topbar{height:68px;display:flex;align-items:center;justify-content:space-between;padding:0 5%;border-bottom:1px solid var(--line);background:#07111feF;position:sticky;top:0;z-index:10;backdrop-filter:blur(14px)}
-.brand{font-size:25px;font-weight:900;letter-spacing:-1px}.brand span{color:var(--cyan)}.tagline{font-size:11px;color:var(--muted);letter-spacing:1px}.top-actions{display:flex;gap:10px;align-items:center}.auth-status{font-size:12px;color:var(--muted);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.auth-modalbox{width:min(100%,430px)}.auth-modalbox input{display:block;width:100%;margin:10px 0;padding:13px;background:#07111f;border:1px solid var(--line);border-radius:10px;color:white}.auth-message{font-size:13px;line-height:1.5;color:var(--cyan);min-height:20px;margin:8px 0}.auth-switch{font-size:13px;color:var(--muted);margin-top:15px}.auth-switch button{border:0;background:none;color:var(--cyan);padding:0 4px}.btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:10px 15px;border-radius:12px}.btn.primary{background:linear-gradient(100deg,#0878e8,#14b8e8);border:0;font-weight:700}.layout{max-width:1250px;margin:auto;padding:26px 22px;display:grid;grid-template-columns:220px minmax(0,1fr) 250px;gap:22px}.sidebar,.rightbar,.card{background:#0b1929d9;border:1px solid var(--line);border-radius:18px}.sidebar{padding:14px;height:max-content;position:sticky;top:88px}.navbtn{display:flex;gap:12px;align-items:center;width:100%;padding:13px 12px;border:0;border-radius:12px;background:transparent;color:var(--text);text-align:left;margin:3px 0}.navbtn:hover,.navbtn.active{background:#123252}.navicon{width:24px;text-align:center;font-size:19px}.main{min-width:0}.hero{padding:28px;border:1px solid #1b5683;border-radius:22px;background:linear-gradient(125deg,#0b2340,#0b1728 65%,#102d4b);display:grid;grid-template-columns:1.1fr .9fr;gap:16px;align-items:center;overflow:hidden}.eyebrow{color:var(--cyan);font-weight:700;letter-spacing:2px;font-size:12px}.hero h1{font-size:clamp(30px,5vw,54px);line-height:1.02;margin:12px 0}.hero p{color:#b7c8dc;line-height:1.6}.hero-art{display:flex;justify-content:center;align-items:center;min-height:260px}.hero-art img{width:min(100%,300px);max-height:340px;object-fit:contain;filter:drop-shadow(0 0 24px #078bff70)}.ice-fallback{font-size:130px;filter:drop-shadow(0 0 25px #168cff)}.section-head{display:flex;justify-content:space-between;align-items:center;margin:27px 2px 13px}.section-head h2{font-size:20px;margin:0}.muted{color:var(--muted);font-size:13px}.stories{display:flex;gap:14px;overflow:auto;padding:4px 2px 12px}.story{flex:0 0 76px;text-align:center;font-size:12px;color:var(--muted)}.story-ring{width:64px;height:64px;border-radius:50%;padding:3px;margin:0 auto 7px;background:linear-gradient(135deg,var(--cyan),#375cff)}.story-ring div{height:100%;border-radius:50%;background:#10243a;display:grid;place-items:center;font-size:24px;border:2px solid #07111f}.post{padding:17px;margin-bottom:14px}.post-head{display:flex;align-items:center;gap:10px}.avatar{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#0878e8,#28d5ed);font-weight:800}.post-head small{display:block;color:var(--muted);margin-top:3px}.post p{line-height:1.55;color:#dce8f6}.post-actions{display:flex;gap:9px;flex-wrap:wrap}.post-actions button{background:#10243a;border:1px solid var(--line);color:#dce8f6;padding:8px 12px;border-radius:10px}.post-actions button.liked{color:#ff7196;border-color:#a84262}.rightbar{padding:16px;height:max-content;position:sticky;top:88px}.profile-mini{display:flex;align-items:center;gap:10px;margin-bottom:15px}.profile-mini img{width:48px;height:48px;object-fit:cover;border-radius:50%}.feature{padding:13px 0;border-top:1px solid var(--line);font-size:13px;color:#c3d3e5;line-height:1.5}.page{display:none}.page.active{display:block}.panel{padding:22px}.gridcards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.tile{padding:20px;border:1px solid var(--line);background:var(--panel);border-radius:16px;min-height:125px}.tile b{display:block;margin:8px 0}.tile p{color:var(--muted);font-size:13px;line-height:1.5}.profile-cover{height:130px;border-radius:16px;background:linear-gradient(110deg,#07549c,#152a54,#08a4c9)}.profile-row{display:flex;gap:15px;align-items:center;margin-top:-28px;padding:0 18px}.profile-avatar{width:76px;height:76px;border-radius:50%;background:#10243a;border:4px solid var(--panel);display:grid;place-items:center;font-size:32px}.empty{padding:35px;text-align:center;color:var(--muted)}.bottomnav{display:none;position:fixed;bottom:0;left:0;right:0;background:#07111ff5;border-top:1px solid var(--line);z-index:20;justify-content:space-around;padding:7px 3px calc(7px + env(safe-area-inset-bottom))}.bottomnav button{border:0;background:transparent;color:var(--muted);font-size:11px;padding:5px}.bottomnav span{display:block;font-size:20px;margin-bottom:3px}.modal{display:none;position:fixed;inset:0;background:#000b;z-index:30;align-items:center;justify-content:center;padding:18px}.modal.open{display:flex}.modalbox{width:min(100%,480px);background:#0d1b2d;border:1px solid var(--line);border-radius:18px;padding:20px}.modalbox textarea{width:100%;min-height:120px;background:#07111f;border:1px solid var(--line);border-radius:12px;color:white;padding:12px;resize:vertical;margin:12px 0}.modal-actions{display:flex;justify-content:flex-end;gap:9px}
-@media(max-width:950px){.layout{grid-template-columns:190px minmax(0,1fr)}.rightbar{display:none}}
-@media(max-width:650px){.topbar{height:58px;padding:0 15px}.tagline{display:none}.top-actions .btn:not(.primary){display:none}.layout{display:block;padding:14px 12px 86px}.sidebar{display:none}.hero{grid-template-columns:1fr;padding:21px}.hero-art{min-height:170px}.hero-art img{max-height:210px;width:190px}.ice-fallback{font-size:90px}.gridcards{grid-template-columns:1fr}.bottomnav{display:flex}.section-head{margin-top:22px}.post{padding:14px}}
-@media(min-width:1500px){.layout{max-width:1550px;grid-template-columns:270px minmax(0,1fr) 300px;gap:28px}.hero{padding:42px}.hero-art img{max-height:430px}.navbtn{font-size:18px;padding:17px}.post{padding:24px}.topbar{height:82px}.brand{font-size:32px}}
-@media(min-width:2000px){body{font-size:21px}.layout{max-width:1850px;grid-template-columns:330px minmax(0,1fr) 360px}.hero h1{font-size:68px}.hero-art img{max-height:520px}.btn{padding:15px 22px}}
+:root{--bg:#071426;--panel:#0d2038;--panel2:#102944;--line:#1d3b59;--cyan:#39d5ef;--blue:#4388ff;--text:#edf7ff;--muted:#9bb1c7;--pink:#b58cff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#12365a 0,transparent 32%),var(--bg);color:var(--text);font:15px system-ui,Arial,sans-serif}button,input,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:12px;padding:11px 16px;background:linear-gradient(110deg,var(--blue),var(--cyan));color:#041322;font-weight:750}.muted{color:var(--muted)}.shell{max-width:1280px;margin:auto;padding:18px}.top{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:12px 0 20px}.brand{display:flex;align-items:center;gap:12px;font-weight:900;font-size:25px;letter-spacing:1px}.brand-mark{width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,var(--cyan),var(--blue));display:grid;place-items:center;color:#041322}.status{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.pill{border:1px solid var(--line);background:#0a1b30;padding:9px 12px;border-radius:999px;color:var(--muted)}.layout{display:grid;grid-template-columns:220px minmax(0,1fr) 280px;gap:18px}.panel{background:linear-gradient(160deg,rgba(16,41,68,.96),rgba(9,26,46,.96));border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:0 14px 40px #0002}.side{height:max-content;position:sticky;top:12px}.nav{display:grid;gap:8px;margin-top:14px}.nav button{background:transparent;color:var(--muted);text-align:left;border:1px solid transparent}.nav button.active,.nav button:hover{background:#153653;color:var(--text);border-color:#285577}.hero{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px}.hero h1{font-size:clamp(24px,4vw,38px);margin:0 0 6px}.hero p{margin:0;color:var(--muted)}.mascot{width:78px;height:78px;object-fit:contain}.composer{display:flex;gap:10px;margin:14px 0}.composer input{flex:1;min-width:0}.field{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:#07182b;color:var(--text);outline:none}.field:focus{border-color:var(--cyan)}.post{margin-top:14px}.post-head{display:flex;align-items:center;gap:10px}.avatar{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#1c4770;color:var(--cyan);font-weight:800}.post p{line-height:1.55}.actions{display:flex;gap:8px;flex-wrap:wrap}.actions button,.secondary{background:#173653;color:var(--text);border:1px solid #285577}.authbox h3,.right h3{margin:0 0 10px}.authbox{margin-bottom:16px}.authbox form{display:grid;gap:10px}.auth-actions{display:flex;gap:8px;flex-wrap:wrap}.auth-actions button{flex:1}.linkbtn{background:transparent;color:var(--cyan);padding:6px}.hidden{display:none!important}.profileline{overflow-wrap:anywhere}.stat{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}.notice{font-size:13px;min-height:18px;color:#ffd58a}.empty{padding:24px;text-align:center;color:var(--muted)}.mobile-nav{display:none}
+@media(max-width:980px){.layout{grid-template-columns:190px minmax(0,1fr)}.right{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:14px}.right .panel{height:max-content}}
+@media(max-width:650px){.shell{padding:12px}.top{align-items:flex-start}.brand{font-size:21px}.layout{display:block}.side{display:none}.right{display:block;margin-top:14px}.mobile-nav{position:sticky;bottom:8px;z-index:5;display:flex;justify-content:space-around;margin-top:14px;padding:8px;background:#0a1b30ed;border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(12px)}.mobile-nav button{padding:9px 10px;background:transparent;color:var(--muted)}.mobile-nav button.active{color:var(--cyan)}.hero{align-items:flex-start}.mascot{width:60px;height:60px}.status .pill{font-size:12px}}
 </style>
 </head>
 <body>
-<header class="topbar">
-  <div><div class="brand">DAN<span>.5</span></div><div class="tagline">CONNECT • CREATE • SHARE</div></div>
-  <div class="top-actions"><span id="authStatus" class="auth-status">Not signed in</span><button id="authOpenBtn" class="btn" onclick="openAuth()">Login / Sign up</button><button id="logoutBtn" class="btn" style="display:none" onclick="signOutUser()">Logout</button><button class="btn" onclick="showPage('notifications')">通知 ♡</button><button class="btn primary" onclick="openCreate()">＋ Create Post</button></div>
+<div class="shell">
+<header class="top">
+ <div class="brand"><div class="brand-mark">D5</div><div>DAN.5<small class="muted" style="display:block;font-size:10px;letter-spacing:2px">CONNECT • CREATE • SHARE</small></div></div>
+ <div class="status"><span class="pill" id="authStatus">Not signed in</span><button id="openAuth">Login / Sign up</button><button id="logoutBtn" class="secondary hidden">Logout</button></div>
 </header>
 <div class="layout">
-  <aside class="sidebar">
-    <button class="navbtn active" data-page="home" onclick="showPage('home')"><span class="navicon">⌂</span> Home</button>
-    <button class="navbtn" data-page="explore" onclick="showPage('explore')"><span class="navicon">⌕</span> Explore</button>
-    <button class="navbtn" data-page="reels" onclick="showPage('reels')"><span class="navicon">▶</span> Videos</button>
-    <button class="navbtn" data-page="notifications" onclick="showPage('notifications')"><span class="navicon">♡</span> Notifications</button>
-    <button class="navbtn" data-page="profile" onclick="showPage('profile')"><span class="navicon">◉</span> Profile</button>
-    <button class="navbtn" onclick="openCreate()"><span class="navicon">＋</span> Create Post</button>
-    <div class="feature">DAN.5 prototype: Login/signup uses Supabase Auth. Posts are still demo-only and are not saved to a shared database yet.</div>
-  </aside>
-  <main class="main">
-    <section id="home" class="page active">
-      <div class="hero">
-        <div><div class="eyebrow">WELCOME TO DAN.5</div><h1>Your world.<br><span style="color:var(--cyan)">Your people.</span></h1><p>Connect with people, share your moments and discover new ideas. This is the beginning of something new.</p><button class="btn primary" onclick="openCreate()">Create your first post</button></div>
-        <div class="hero-art"><img src="ice.png" alt="DAN.5 ICE mascot" onerror="this.style.display='none';this.nextElementSibling.style.display='block'"><div class="ice-fallback" style="display:none">❄️</div></div>
-      </div>
-      <div class="section-head"><h2>Stories</h2><span class="muted">Discover moments</span></div>
-      <div class="stories">
-        <div class="story"><div class="story-ring"><div>＋</div></div>Your story</div>
-        <div class="story"><div class="story-ring"><div>❄️</div></div>ICE</div>
-        <div class="story"><div class="story-ring"><div>🎨</div></div>Creator</div>
-        <div class="story"><div class="story-ring"><div>🎮</div></div>Gaming</div>
-        <div class="story"><div class="story-ring"><div>🌍</div></div>Explore</div>
-      </div>
-      <div class="section-head"><h2>Your Feed</h2><span class="muted">Latest posts</span></div>
-      <div id="feed">
-        <article class="card post"><div class="post-head"><div class="avatar">D</div><div><b>DAN.5 Official</b><small>@dan5 · Welcome post</small></div></div><p>Welcome to DAN.5 — a place to connect, create and share. Our journey starts here.</p><div class="post-actions"><button onclick="likePost(this)">♡ Like</button><button onclick="alert('Comments demo: comments will be added in a future update.')">Comment</button><button onclick="sharePost()">Share</button><button onclick="savePost(this)">Save</button></div></article>
-        <article class="card post"><div class="post-head"><div class="avatar">I</div><div><b>ICE</b><small>@ice_mascot · DAN.5 mascot</small></div></div><p>Stay curious. Keep creating. Welcome to the DAN.5 community.</p><div class="post-actions"><button onclick="likePost(this)">♡ Like</button><button onclick="alert('Comments demo: comments will be added in a future update.')">Comment</button><button onclick="sharePost()">Share</button><button onclick="savePost(this)">Save</button></div></article>
-      </div>
-    </section>
-    <section id="explore" class="page">
-      <div class="card panel"><div class="eyebrow">DISCOVER</div><h1>Explore DAN.5</h1><p class="muted">Find ideas, creators and communities.</p><div class="gridcards"><div class="tile">🎨<b>Creative Corner</b><p>Art, design and imagination.</p></div><div class="tile">🎮<b>Gaming Zone</b><p>Gaming conversations and clips.</p></div><div class="tile">📸<b>Photography</b><p>Share the world through your lens.</p></div><div class="tile">🌍<b>Communities</b><p>Meet people with shared interests.</p></div></div></div>
-    </section>
-    <section id="reels" class="page">
-      <div class="card panel"><div class="eyebrow">WATCH</div><h1>Videos</h1><p class="muted">Short and long videos will be supported in a future version.</p><div class="empty">▶<br><b>Video section coming soon</b><br>Video upload and playback are not connected yet.</div></div>
-    </section>
-    <section id="notifications" class="page">
-      <div class="card panel"><div class="eyebrow">UPDATES</div><h1>Notifications</h1><div class="empty">♡<br>No new notifications yet.</div></div>
-    </section>
-    <section id="profile" class="page">
-      <div class="card panel"><div class="profile-cover"></div><div class="profile-row"><div class="profile-avatar">D</div><div><h2 id="profileName" style="margin-bottom:4px">DAN.5 User</h2><div id="profileUsername" class="muted">@username</div><span id="profileEmail" class="muted">Not signed in</span></div></div><p class="muted" style="padding:0 18px">Your DAN.5 account status appears here. Profile editing will be added later. Posts and profile content are not yet stored in a shared database.</p><div class="gridcards"><div class="tile"><b id="postCount">2</b><p>Posts in this demo</p></div><div class="tile"><b>0</b><p>Followers</p></div></div></div>
-    </section>
-  </main>
-  <aside class="rightbar">
-    <div class="profile-mini"><div class="avatar">D</div><div><b id="miniProfileName">DAN.5 User</b><div class="muted" id="miniProfileUsername">@username</div></div></div>
-    <div class="feature"><b>About DAN.5</b><br>A new place to connect, create and share.</div>
-    <div class="feature"><b>Coming next</b><br>Real accounts, image uploads, comments, follows and video hosting.</div>
-    <div class="feature"><b>Prototype status</b><br>Buttons and post creation are demo interactions. Data is not stored on a server.</div>
-  </aside>
+ <aside class="panel side">
+  <div class="muted">MENU</div><nav class="nav"><button class="active" data-page="home">⌂　Home</button><button data-page="explore">⌕　Explore</button><button data-page="videos">▶　Videos</button><button data-page="notifications">♧　Notifications</button><button data-page="profile">◎　Profile</button></nav>
+  <p class="muted" style="font-size:12px;margin-top:25px">A place to connect, create and share.</p>
+ </aside>
+ <main>
+  <section class="panel hero"><div><h1>Welcome to DAN.5</h1><p>Your space to connect, create and share.</p></div><img class="mascot" src="ice.png" alt="ICE mascot"></section>
+  <section class="panel authbox hidden" id="authBox">
+   <h3 id="authTitle">Login to DAN.5</h3><p class="muted" id="authHint">Use your registered email and password.</p>
+   <form id="authForm"><input class="field" id="email" type="email" placeholder="Email address" autocomplete="email" required><input class="field" id="password" type="password" placeholder="Password (at least 6 characters)" autocomplete="current-password" minlength="6" required><input class="field hidden" id="displayName" type="text" placeholder="Your display name" autocomplete="name"><button id="submitAuth" type="submit">Login</button></form>
+   <div class="auth-actions" style="margin-top:10px"><button class="secondary" id="switchSignup" type="button">Create new account</button><button class="linkbtn" id="closeAuth" type="button">Close</button></div><p class="notice" id="authMessage" aria-live="polite"></p>
+  </section>
+  <section id="homePage">
+   <section class="panel"><h3>Create a post</h3><div class="composer"><input id="postText" class="field" placeholder="What's happening?"><button id="postBtn">Post</button></div><p class="muted" style="font-size:12px;margin:0">Prototype: posts are currently saved only in this browser.</p></section>
+   <div id="feed">
+    <article class="panel post"><div class="post-head"><div class="avatar">D</div><div><b>DAN.5 Community</b><div class="muted" style="font-size:12px">Welcome post</div></div></div><p>Welcome to DAN.5. Share ideas, moments and creativity with the community.</p><div class="actions"><button class="secondary likeBtn">♡ Like</button><button class="secondary">Comment</button><button class="secondary">Share</button></div></article>
+   </div>
+  </section>
+  <section id="explorePage" class="panel hidden"><h2>Explore</h2><p class="muted">Discover posts and creators. More content will appear here as the platform grows.</p></section>
+  <section id="videosPage" class="panel hidden"><h2>Videos</h2><p class="muted">Video upload and playback are not connected yet.</p></section>
+  <section id="notificationsPage" class="panel hidden"><h2>Notifications</h2><p class="muted">You have no new notifications.</p></section>
+  <section id="profilePage" class="panel hidden"><h2>Your Profile</h2><div class="avatar" style="width:58px;height:58px">D</div><h3 id="profileName">Guest</h3><p class="muted profileline" id="profileEmail">Sign in to view your account details.</p><p class="muted" id="profileUsername"></p></section>
+ </main>
+ <aside class="right">
+  <section class="panel"><h3>Account</h3><div class="stat"><span class="muted">Status</span><b id="accountStatus">Guest</b></div><div class="stat"><span class="muted">Username</span><b id="accountUsername">—</b></div><p class="muted" style="font-size:12px">Sign in to access your account.</p></section>
+  <section class="panel"><h3>About DAN.5</h3><p class="muted">Connect • Create • Share</p><p class="muted" style="font-size:12px">This is an early prototype. Posts, comments, follows and videos are not yet stored in a shared database.</p></section>
+ </aside>
 </div>
-<nav class="bottomnav">
-  <button onclick="showPage('home')"><span>⌂</span>Home</button>
-  <button onclick="showPage('explore')"><span>⌕</span>Explore</button>
-  <button onclick="openCreate()"><span>＋</span>Create</button>
-  <button onclick="showPage('reels')"><span>▶</span>Videos</button>
-  <button onclick="showPage('profile')"><span>◉</span>Profile</button>
-</nav>
-<div class="modal" id="authModal" onclick="if(event.target===this)closeAuth()">
-  <div class="modalbox auth-modalbox"><h2 id="authTitle">Login to DAN.5</h2><p class="muted">Use your email to access your DAN.5 account.</p><input id="authEmail" type="email" autocomplete="email" placeholder="Email address"><input id="authPassword" type="password" autocomplete="current-password" placeholder="Password"><div id="authMessage" class="auth-message" role="status"></div><div class="modal-actions"><button class="btn" onclick="closeAuth()">Close</button><button id="authSubmitBtn" class="btn primary" onclick="submitAuth()">Login</button></div><div class="auth-switch"><span id="authSwitchText">New to DAN.5?</span><button id="authSwitchBtn" onclick="toggleAuthMode()">Create account</button></div></div>
+<nav class="mobile-nav"><button class="active" data-page="home">Home</button><button data-page="explore">Explore</button><button data-page="videos">Videos</button><button data-page="notifications">Alerts</button><button data-page="profile">Profile</button></nav>
 </div>
-<div class="modal" id="createModal" onclick="if(event.target===this)closeCreate()">
-  <div class="modalbox"><h2>Create a post</h2><p class="muted">Share a thought with the DAN.5 demo feed.</p><textarea id="postText" placeholder="What's on your mind?"></textarea><div class="modal-actions"><button class="btn" onclick="closeCreate()">Cancel</button><button class="btn primary" onclick="addPost()">Publish post</button></div></div>
-</div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const SUPABASE_URL = 'https://wrbdxavmsrvmkkdidqiq.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_5S2AocJUlEu_h74vxnagYg_zB_eltDg';
-
-const supabaseClient = window.supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_PUBLISHABLE_KEY,
-  { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }
-);
-
-let authMode = 'login';
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 let currentUser = null;
-let currentProfile = null;
+let signupMode = false;
 
-function openAuth() {
-  document.getElementById('authModal').classList.add('open');
-  document.getElementById('authMessage').textContent = '';
+const $ = id => document.getElementById(id);
+function showAuth(show=true){$('authBox').classList.toggle('hidden',!show);if(show)$('email').focus();}
+function setMessage(message,isError=false){$('authMessage').textContent=message;$('authMessage').style.color=isError?'#ff9b9b':'#ffd58a';}
+function setPage(page){
+ ['home','explore','videos','notifications','profile'].forEach(name=>$(name+'Page').classList.toggle('hidden',name!==page));
+ document.querySelectorAll('[data-page]').forEach(btn=>btn.classList.toggle('active',btn.dataset.page===page));
 }
-function closeAuth() {
-  document.getElementById('authModal').classList.remove('open');
+document.querySelectorAll('[data-page]').forEach(btn=>btn.addEventListener('click',()=>setPage(btn.dataset.page)));
+$('openAuth').addEventListener('click',()=>{signupMode=false;updateAuthForm();showAuth(true);});
+$('closeAuth').addEventListener('click',()=>showAuth(false));
+$('switchSignup').addEventListener('click',()=>{signupMode=!signupMode;updateAuthForm();});
+function updateAuthForm(){
+ $('authTitle').textContent=signupMode?'Create your DAN.5 account':'Login to DAN.5';
+ $('authHint').textContent=signupMode?'Create an account using your email.':'Use your registered email and password.';
+ $('submitAuth').textContent=signupMode?'Create account':'Login';
+ $('switchSignup').textContent=signupMode?'I already have an account':'Create new account';
+ $('displayName').classList.toggle('hidden',!signupMode);
+ $('password').autocomplete=signupMode?'new-password':'current-password';
+ setMessage('');
 }
-function toggleAuthMode() {
-  authMode = authMode === 'login' ? 'signup' : 'login';
-  document.getElementById('authTitle').textContent = authMode === 'login' ? 'Login to DAN.5' : 'Create your DAN.5 account';
-  document.getElementById('authSubmitBtn').textContent = authMode === 'login' ? 'Login' : 'Sign up';
-  document.getElementById('authSwitchText').textContent = authMode === 'login' ? 'New to DAN.5?' : 'Already have an account?';
-  document.getElementById('authSwitchBtn').textContent = authMode === 'login' ? 'Create account' : 'Login';
-  document.getElementById('authPassword').autocomplete = authMode === 'login' ? 'current-password' : 'new-password';
-  document.getElementById('authMessage').textContent = '';
+function updateAuthUI(){
+ const signedIn=!!currentUser;
+ $('authStatus').textContent=signedIn?'Signed in':'Not signed in';
+ $('openAuth').classList.toggle('hidden',signedIn);
+ $('logoutBtn').classList.toggle('hidden',!signedIn);
+ $('accountStatus').textContent=signedIn?'Signed in':'Guest';
+ $('profileName').textContent=signedIn?(currentUser.user_metadata?.display_name||currentUser.email?.split('@')[0]||'User'):'Guest';
+ $('profileEmail').textContent=signedIn?currentUser.email:'Sign in to view your account details.';
+ $('profileUsername').textContent=signedIn?'Account ID: '+currentUser.id.slice(0,8):'';
+ $('accountUsername').textContent=signedIn?(currentUser.email?.split('@')[0]||'User'):'—';
 }
-
-function updateAuthUI(user) {
-  currentUser = user || null;
-  const signedIn = Boolean(currentUser);
-  document.getElementById('authStatus').textContent = signedIn ? currentUser.email : 'Not signed in';
-  document.getElementById('authOpenBtn').style.display = signedIn ? 'none' : 'inline-block';
-  document.getElementById('logoutBtn').style.display = signedIn ? 'inline-block' : 'none';
-  document.getElementById('profileEmail').textContent = signedIn ? currentUser.email : 'Not signed in';
-  if (!signedIn) {
-    currentProfile = null;
-    document.getElementById('profileName').textContent = 'DAN.5 User';
-    document.getElementById('profileUsername').textContent = '@username';
-    document.getElementById('miniProfileName').textContent = 'DAN.5 User';
-    document.getElementById('miniProfileUsername').textContent = '@username';
-  } else {
-    document.getElementById('profileName').textContent = currentUser.email || 'DAN.5 User';
-    document.getElementById('profileUsername').textContent = '@' + (currentUser.email || 'user').split('@')[0];
-    document.getElementById('miniProfileName').textContent = currentUser.email || 'DAN.5 User';
-    document.getElementById('miniProfileUsername').textContent = '@' + (currentUser.email || 'user').split('@')[0];
+$('authForm').addEventListener('submit',async event=>{
+ event.preventDefault();
+ const email=$('email').value.trim(),password=$('password').value;
+ $('submitAuth').disabled=true;$('submitAuth').textContent='Please wait…';setMessage('');
+ try{
+  if(signupMode){
+   const displayName=$('displayName').value.trim();
+   const {data,error}=await supabaseClient.auth.signUp({email,password,options:{data:{display_name:displayName}}});
+   if(error)throw error;
+   if(data.session){currentUser=data.user;updateAuthUI();showAuth(false);setMessage('Account created and signed in.');}
+   else{setMessage('Account created. Check your email to confirm it, then return and log in.');signupMode=false;updateAuthForm();}
+  }else{
+   const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
+   if(error)throw error;
+   currentUser=data.user;updateAuthUI();showAuth(false);
   }
-}
-
-async function loadOrCreateProfile(user) {
-  if (!user) return;
-  const baseName = (user.email || 'user').split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 18) || 'user';
-  const generatedUsername = baseName + '_' + user.id.slice(0, 6);
-  try {
-    let { data: profile, error } = await supabaseClient.from('profiles').select('*').eq('id', user.id).maybeSingle();
-    if (error) throw error;
-    if (!profile) {
-      const result = await supabaseClient.from('profiles').insert({
-        id: user.id,
-        username: generatedUsername,
-        display_name: user.user_metadata?.display_name || baseName
-      }).select().single();
-      if (result.error) {
-        const retry = await supabaseClient.from('profiles').select('*').eq('id', user.id).maybeSingle();
-        if (retry.error || !retry.data) throw result.error;
-        profile = retry.data;
-      } else {
-        profile = result.data;
-      }
-    }
-    currentProfile = profile;
-    const name = profile.display_name || baseName;
-    const username = profile.username || generatedUsername;
-    document.getElementById('profileName').textContent = name;
-    document.getElementById('profileUsername').textContent = '@' + username;
-    document.getElementById('miniProfileName').textContent = name;
-    document.getElementById('miniProfileUsername').textContent = '@' + username;
-  } catch (error) {
-    console.error('Profile error:', error);
-    // Profile loading failure must not log the user out.
-    document.getElementById('authMessage').textContent = 'Login ho gaya. Profile load nahi hui: ' + (error.message || 'unknown error');
-  }
-}
-
-async function submitAuth() {
-  const email = document.getElementById('authEmail').value.trim();
-  const password = document.getElementById('authPassword').value;
-  const msg = document.getElementById('authMessage');
-  const btn = document.getElementById('authSubmitBtn');
-  if (!email || !password) { msg.textContent = 'Email aur password dono bharo.'; return; }
-  if (password.length < 6) { msg.textContent = 'Password kam se kam 6 characters ka hona chahiye.'; return; }
-  btn.disabled = true;
-  btn.textContent = 'Please wait...';
-  msg.textContent = '';
-  try {
-    let result;
-    if (authMode === 'signup') {
-      result = await supabaseClient.auth.signUp({ email, password });
-      if (result.error) throw result.error;
-      if (!result.data.session) {
-        msg.textContent = 'Account bana hai. Email confirmation link par click karo, phir Login karo.';
-        return;
-      }
-    } else {
-      result = await supabaseClient.auth.signInWithPassword({ email, password });
-      if (result.error) throw result.error;
-      if (!result.data.session) throw new Error('Login session nahi mili. Dobara try karo.');
-    }
-    updateAuthUI(result.data.session.user);
-    closeAuth();
-    // Profile is loaded separately; profile errors do not undo authentication.
-    loadOrCreateProfile(result.data.session.user);
-  } catch (error) {
-    console.error('Authentication error:', error);
-    msg.textContent = error.message || 'Login nahi ho paya. Dobara try karo.';
-  } finally {
-    btn.disabled = false;
-    btn.textContent = authMode === 'login' ? 'Login' : 'Sign up';
-  }
-}
-
-async function signOutUser() {
-  const { error } = await supabaseClient.auth.signOut();
-  if (error) { alert(error.message); return; }
-  updateAuthUI(null);
-  alert('Logout successful.');
-}
-
-// Restore an existing session when the page opens.
-(async function restoreSession() {
-  try {
-    const { data, error } = await supabaseClient.auth.getSession();
-    if (error) throw error;
-    const user = data.session?.user || null;
-    updateAuthUI(user);
-    if (user) loadOrCreateProfile(user);
-  } catch (error) {
-    console.error('Session restore error:', error);
-    document.getElementById('authStatus').textContent = 'Session check failed';
-  }
-})();
-
-// Keep the header updated when Supabase changes the login session.
-supabaseClient.auth.onAuthStateChange((event, session) => {
-  const user = session?.user || null;
-  updateAuthUI(user);
-  if (user && event !== 'INITIAL_SESSION') {
-    setTimeout(() => loadOrCreateProfile(user), 0);
-  }
+ }catch(error){setMessage(error.message||'Login failed. Please try again.',true);}
+ finally{$('submitAuth').disabled=false;$('submitAuth').textContent=signupMode?'Create account':'Login';}
 });
-
-function showPage(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));const page=document.getElementById(id);if(page)page.classList.add('active');document.querySelectorAll('.navbtn').forEach(b=>b.classList.toggle('active',b.dataset.page===id));window.scrollTo({top:0,behavior:'smooth'});}
-function openCreate(){document.getElementById('createModal').classList.add('open');}
-function closeCreate(){document.getElementById('createModal').classList.remove('open');}
-function addPost(){const box=document.getElementById('postText');const text=box.value.trim();if(!text){alert('Please write something first.');return;}const article=document.createElement('article');article.className='card post';const head=document.createElement('div');head.className='post-head';head.innerHTML='<div class="avatar">D</div><div><b>DAN.5 User</b><small>@your_username · Just now</small></div>';const para=document.createElement('p');para.textContent=text;const actions=document.createElement('div');actions.className='post-actions';actions.innerHTML='<button onclick="likePost(this)">♡ Like</button><button onclick="alert('Comments demo: comments will be added in a future update.')">Comment</button><button onclick="sharePost()">Share</button><button onclick="savePost(this)">Save</button>';article.append(head,para,actions);document.getElementById('feed').prepend(article);box.value='';closeCreate();document.getElementById('postCount').textContent=Number(document.getElementById('postCount').textContent)+1;showPage('home');}
-function likePost(btn){const liked=btn.classList.toggle('liked');btn.textContent=liked?'♥ Liked':'♡ Like';}
-function savePost(btn){const saved=btn.dataset.saved==='yes';btn.dataset.saved=saved?'no':'yes';btn.textContent=saved?'Save':'✓ Saved';}
-function sharePost(){if(navigator.share){navigator.share({title:'DAN.5',text:'Check out DAN.5 — Connect • Create • Share'}).catch(()=>{});}else if(navigator.clipboard){navigator.clipboard.writeText(location.href).then(()=>alert('Website link copied.'));}else{alert('DAN.5 — Connect • Create • Share');}}
+$('logoutBtn').addEventListener('click',async()=>{
+ const {error}=await supabaseClient.auth.signOut();
+ if(error){alert(error.message);return;}
+ currentUser=null;updateAuthUI();showAuth(false);
+});
+async function restoreSession(){
+ const {data,error}=await supabaseClient.auth.getSession();
+ if(error){setMessage(error.message,true);return;}
+ currentUser=data.session?.user||null;updateAuthUI();
+}
+supabaseClient.auth.onAuthStateChange((_event,session)=>{
+ currentUser=session?.user||null;
+ updateAuthUI();
+});
+$('postBtn').addEventListener('click',()=>{
+ const input=$('postText'),value=input.value.trim();if(!value)return;
+ const article=document.createElement('article');article.className='panel post';
+ const head=document.createElement('div');head.className='post-head';
+ const avatar=document.createElement('div');avatar.className='avatar';avatar.textContent=currentUser?(currentUser.email?.[0]||'U').toUpperCase():'G';
+ const identity=document.createElement('div');const name=document.createElement('b');name.textContent=currentUser?(currentUser.user_metadata?.display_name||currentUser.email):'Guest';const time=document.createElement('div');time.className='muted';time.style.fontSize='12px';time.textContent='Just now';identity.append(name,time);head.append(avatar,identity);
+ const paragraph=document.createElement('p');paragraph.textContent=value;
+ const actions=document.createElement('div');actions.className='actions';const like=document.createElement('button');like.className='secondary';like.textContent='♡ Like';like.addEventListener('click',()=>like.textContent=like.textContent==='♡ Like'?'♥ Liked':'♡ Like');actions.append(like);
+ article.append(head,paragraph,actions);$('feed').prepend(article);input.value='';
+});
+document.addEventListener('click',event=>{if(event.target.classList.contains('likeBtn'))event.target.textContent=event.target.textContent==='♡ Like'?'♥ Liked':'♡ Like';});
+restoreSession();
 </script>
 </body>
 </html>
