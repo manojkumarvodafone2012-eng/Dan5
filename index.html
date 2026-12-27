@@ -15,6 +15,7 @@ button,input{font:inherit}
 button{cursor:pointer;border:0;border-radius:12px;padding:11px 16px;background:linear-gradient(110deg,var(--blue),var(--cyan));color:#041322;font-weight:750}
 button:disabled{opacity:.5;cursor:not-allowed}
 .secondary{background:#173653;color:var(--text);border:1px solid #285577}
+.liked{background:#51243d!important;color:#ff9ab9!important;border:1px solid #a94d78!important}
 .muted{color:var(--muted)}
 .hidden{display:none!important}
 .shell{max-width:1280px;margin:auto;padding:18px}
@@ -41,7 +42,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .post-head,.person-head{display:flex;align-items:center;gap:10px}
 .avatar{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#1c4770;color:var(--cyan);font-weight:800;flex-shrink:0}
 .post p{line-height:1.55;overflow-wrap:anywhere}
-.actions{display:flex;gap:8px;flex-wrap:wrap}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .actions button{background:#173653;color:var(--text);border:1px solid #285577}
 .authbox{margin-bottom:16px}
 .authbox form{display:grid;gap:10px}
@@ -61,6 +62,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .small-note{font-size:12px;color:var(--muted)}
 .stat{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
+.like-count{color:var(--muted);font-size:13px}
 @media(max-width:980px){.layout{grid-template-columns:190px minmax(0,1fr)}.right{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:14px}.right .panel{height:max-content}}
 @media(max-width:650px){.shell{padding:12px}.top{align-items:flex-start}.brand{font-size:21px}.layout{display:block}.side{display:none}.right{display:block;margin-top:14px}.mobile-nav{position:sticky;bottom:8px;z-index:5;display:flex;justify-content:space-around;margin-top:14px;padding:8px;background:#0a1b30ed;border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(12px)}.mobile-nav button{padding:9px 10px;background:transparent;color:var(--muted)}.mobile-nav button.active{color:var(--cyan)}.hero{align-items:flex-start}.mascot{width:60px;height:60px}.status .pill{font-size:12px}.person{align-items:flex-start}.person button{padding:9px 11px}}
 </style>
@@ -178,7 +180,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
  <section class="panel">
   <h3>About DAN.5</h3>
   <p class="muted">Connect • Create • Share</p>
-  <p class="muted" style="font-size:12px">Login, posts and basic follow features are connected. Comments, likes and videos are not connected yet.</p>
+  <p class="muted" style="font-size:12px">Login, posts, likes and basic follow features are connected. Comments and videos are not connected yet.</p>
  </section>
 </aside>
 </div>
@@ -285,6 +287,7 @@ async function ensureProfile(user){
 function requireClient(){
  if(!supabaseClient) throw new Error('Supabase library could not load. Check your internet connection and refresh the website.');
 }
+
 $('authForm').addEventListener('submit',async event=>{
  event.preventDefault();
  try{
@@ -327,6 +330,7 @@ $('authForm').addEventListener('submit',async event=>{
   $('submitAuth').textContent=signupMode?'Create account':'Login';
  }
 });
+
 $('logoutBtn').addEventListener('click',async()=>{
  try{
   requireClient();
@@ -341,6 +345,7 @@ $('logoutBtn').addEventListener('click',async()=>{
   await loadPosts();
  }catch(error){alert(error.message);}
 });
+
 async function restoreSession(){
  try{
   requireClient();
@@ -364,55 +369,124 @@ async function restoreSession(){
   $('feed').append(message);
  }
 }
+
 function renderPost(post){
  const article=document.createElement('article');
  article.className='panel post';
+
  const head=document.createElement('div');
  head.className='post-head';
+
  const avatar=document.createElement('div');
  avatar.className='avatar';
  avatar.textContent=(post.author_name||'U').trim().charAt(0).toUpperCase();
+
  const identity=document.createElement('div');
  const name=document.createElement('b');
  name.textContent=post.author_name||'DAN.5 User';
+
  const time=document.createElement('div');
  time.className='muted';
  time.style.fontSize='12px';
  time.textContent=new Date(post.created_at).toLocaleString();
+
  identity.append(name,time);
  head.append(avatar,identity);
+
  const paragraph=document.createElement('p');
  paragraph.textContent=post.content;
+
  const actions=document.createElement('div');
  actions.className='actions';
+
  const like=document.createElement('button');
- like.className='secondary';
- like.textContent='♡ Like';
- like.disabled=true;
- like.title='Likes will be added in a later update';
- actions.append(like);
+ like.textContent=(post.likedByMe?'♥ Unlike':'♡ Like');
+ like.className=post.likedByMe?'liked':'secondary';
+
+ const count=document.createElement('span');
+ count.className='like-count';
+ count.textContent=(post.likeCount||0)+' Likes';
+
+ like.addEventListener('click',async()=>{
+  if(!currentUser){
+   showAuth(true);
+   setMessage('Please log in to like a post.',true);
+   return;
+  }
+
+  like.disabled=true;
+  try{
+   if(post.likedByMe){
+    const {error}=await supabaseClient.from('likes')
+     .delete()
+     .eq('post_id',post.id)
+     .eq('user_id',currentUser.id);
+    if(error) throw error;
+    post.likedByMe=false;
+    post.likeCount=Math.max(0,(post.likeCount||0)-1);
+   }else{
+    const {error}=await supabaseClient.from('likes')
+     .insert({post_id:post.id,user_id:currentUser.id});
+    if(error) throw error;
+    post.likedByMe=true;
+    post.likeCount=(post.likeCount||0)+1;
+   }
+
+   like.textContent=post.likedByMe?'♥ Unlike':'♡ Like';
+   like.className=post.likedByMe?'liked':'secondary';
+   count.textContent=post.likeCount+' Likes';
+  }catch(error){
+   alert('Like action failed: '+error.message);
+  }finally{
+   like.disabled=false;
+  }
+ });
+
+ actions.append(like,count);
  article.append(head,paragraph,actions);
  return article;
 }
+
 async function loadPosts(){
  const feed=$('feed');
  feed.innerHTML='<div class="panel empty">Loading posts…</div>';
  try{
   requireClient();
-  const {data,error}=await supabaseClient.from('posts').select('id,user_id,content,created_at').order('created_at',{ascending:false});
+
+  const {data,error}=await supabaseClient.from('posts')
+   .select('id,user_id,content,created_at')
+   .order('created_at',{ascending:false});
   if(error) throw error;
+
   feed.innerHTML='';
   if(!data||data.length===0){
    feed.innerHTML='<div class="panel empty">No posts yet. Be the first to share something.</div>';
    return;
   }
+
   const ids=[...new Set(data.map(post=>post.user_id))];
-  const {data:profiles,error:profileError}=await supabaseClient.from('profiles').select('id,display_name').in('id',ids);
-  if(profileError) console.warn('Profile names unavailable:',profileError.message);
+  const postIds=data.map(post=>post.id);
+
+  const [profileResult,likesResult]=await Promise.all([
+   supabaseClient.from('profiles').select('id,display_name').in('id',ids),
+   supabaseClient.from('likes').select('post_id,user_id').in('post_id',postIds)
+  ]);
+
+  if(profileResult.error) throw profileResult.error;
+  if(likesResult.error) throw likesResult.error;
+
   const names={};
-  (profiles||[]).forEach(profile=>names[profile.id]=profile.display_name);
+  (profileResult.data||[]).forEach(profile=>{
+   names[profile.id]=profile.display_name;
+  });
+
+  const likeRows=likesResult.data||[];
+
   data.forEach(post=>{
    post.author_name=names[post.user_id]||'DAN.5 User';
+   const postLikes=likeRows.filter(row=>row.post_id===post.id);
+   post.likeCount=postLikes.length;
+   post.likedByMe=!!currentUser&&postLikes.some(row=>row.user_id===currentUser.id);
    feed.append(renderPost(post));
   });
  }catch(error){
@@ -423,21 +497,27 @@ async function loadPosts(){
   feed.append(message);
  }
 }
+
 $('postBtn').addEventListener('click',async()=>{
  const input=$('postText');
  const value=input.value.trim();
  if(!value) return;
+
  if(!currentUser){
   showAuth(true);
   setMessage('Please log in before creating a post.',true);
   return;
  }
+
  $('postBtn').disabled=true;
  $('postBtn').textContent='Posting…';
  setPostMessage('');
  try{
   requireClient();
-  const {error}=await supabaseClient.from('posts').insert({user_id:currentUser.id,content:value});
+  const {error}=await supabaseClient.from('posts').insert({
+   user_id:currentUser.id,
+   content:value
+  });
   if(error) throw error;
   input.value='';
   setPostMessage('Post published.');
@@ -449,6 +529,7 @@ $('postBtn').addEventListener('click',async()=>{
   $('postBtn').textContent='Post';
  }
 });
+
 async function getFollowCounts(userId){
  const [followers,following]=await Promise.all([
   supabaseClient.from('follows').select('*',{count:'exact',head:true}).eq('following_id',userId),
@@ -458,12 +539,16 @@ async function getFollowCounts(userId){
  if(following.error) throw following.error;
  return {followers:followers.count||0,following:following.count||0};
 }
+
 async function getFollowedIds(){
  if(!currentUser) return [];
- const {data,error}=await supabaseClient.from('follows').select('following_id').eq('follower_id',currentUser.id);
+ const {data,error}=await supabaseClient.from('follows')
+  .select('following_id')
+  .eq('follower_id',currentUser.id);
  if(error) throw error;
  return (data||[]).map(row=>row.following_id);
 }
+
 async function refreshMyProfile(){
  if(!currentUser){
   $('myFollowers').textContent='0';
@@ -476,35 +561,49 @@ async function refreshMyProfile(){
   $('myFollowing').textContent=counts.following;
  }catch(error){console.error('Could not load follow counts:',error);}
 }
+
 function createPersonCard(profile,followedByMe=false,showFollow=true){
  const card=document.createElement('div');
  card.className='panel person';
+
  const info=document.createElement('div');
  info.className='person-head';
+
  const avatar=document.createElement('div');
  avatar.className='avatar';
  avatar.textContent=(profile.display_name||profile.username||'U').trim().charAt(0).toUpperCase();
+
  const details=document.createElement('div');
  details.className='person-info';
+
  const name=document.createElement('b');
  name.textContent=profile.display_name||'DAN.5 User';
+
  const username=document.createElement('small');
  username.textContent=profile.username?'@'+profile.username:'DAN.5 member';
+
  details.append(name,username);
  info.append(avatar,details);
  card.append(info);
+
  if(showFollow&&currentUser&&profile.id!==currentUser.id){
   const btn=document.createElement('button');
   btn.className=followedByMe?'secondary':'';
   btn.textContent=followedByMe?'Following':'Follow';
+
   btn.addEventListener('click',async()=>{
    btn.disabled=true;
    try{
     if(followedByMe){
-     const {error}=await supabaseClient.from('follows').delete().eq('follower_id',currentUser.id).eq('following_id',profile.id);
+     const {error}=await supabaseClient.from('follows').delete()
+      .eq('follower_id',currentUser.id)
+      .eq('following_id',profile.id);
      if(error) throw error;
     }else{
-     const {error}=await supabaseClient.from('follows').insert({follower_id:currentUser.id,following_id:profile.id});
+     const {error}=await supabaseClient.from('follows').insert({
+      follower_id:currentUser.id,
+      following_id:profile.id
+     });
      if(error) throw error;
     }
     await searchPeople();
@@ -522,6 +621,7 @@ function createPersonCard(profile,followedByMe=false,showFollow=true){
  }
  return card;
 }
+
 async function searchPeople(){
  const query=$('userSearch').value.trim();
  const results=$('searchResults');
@@ -534,9 +634,14 @@ async function searchPeople(){
   requireClient();
   $('searchBtn').disabled=true;
   $('searchBtn').textContent='Searching…';
+
   const safe=query.replace(/[,%()]/g,' ').trim();
-  const {data,error}=await supabaseClient.from('profiles').select('id,username,display_name').or('username.ilike.%'+safe+'%,display_name.ilike.%'+safe+'%').limit(30);
+  const {data,error}=await supabaseClient.from('profiles')
+   .select('id,username,display_name')
+   .or('username.ilike.%'+safe+'%,display_name.ilike.%'+safe+'%')
+   .limit(30);
   if(error) throw error;
+
   const followed=await getFollowedIds();
   results.innerHTML='';
   const people=(data||[]).filter(person=>person.id!==currentUser?.id);
@@ -544,7 +649,9 @@ async function searchPeople(){
    results.innerHTML='<div class="empty">No people found.</div>';
    return;
   }
-  people.forEach(person=>results.append(createPersonCard(person,followed.includes(person.id),true)));
+  people.forEach(person=>{
+   results.append(createPersonCard(person,followed.includes(person.id),true));
+  });
  }catch(error){
   $('searchMessage').textContent='Search failed: '+error.message;
  }finally{
@@ -552,10 +659,12 @@ async function searchPeople(){
   $('searchBtn').textContent='Search';
  }
 }
+
 $('searchBtn').addEventListener('click',searchPeople);
 $('userSearch').addEventListener('keydown',event=>{
  if(event.key==='Enter') searchPeople();
 });
+
 async function showMyList(type){
  if(!currentUser){
   showAuth(true);
@@ -567,21 +676,31 @@ async function showMyList(type){
  $('listTitle').textContent=isFollowers?'Your Followers':'You Follow';
  $('listTitle').dataset.type=type;
  $('listContent').innerHTML='<div class="empty">Loading people…</div>';
+
  try{
   const column=isFollowers?'follower_id':'following_id';
   const match=isFollowers?'following_id':'follower_id';
-  const {data,error}=await supabaseClient.from('follows').select('follower_id,following_id').eq(match,currentUser.id);
+  const {data,error}=await supabaseClient.from('follows')
+   .select('follower_id,following_id')
+   .eq(match,currentUser.id);
   if(error) throw error;
+
   const ids=(data||[]).map(row=>row[column]);
   if(ids.length===0){
    $('listContent').innerHTML='<div class="empty">No people here yet.</div>';
    return;
   }
-  const {data:profiles,error:profileError}=await supabaseClient.from('profiles').select('id,username,display_name').in('id',ids);
+
+  const {data:profiles,error:profileError}=await supabaseClient.from('profiles')
+   .select('id,username,display_name')
+   .in('id',ids);
   if(profileError) throw profileError;
+
   const followed=await getFollowedIds();
   $('listContent').innerHTML='';
-  (profiles||[]).forEach(person=>$('listContent').append(createPersonCard(person,followed.includes(person.id),true)));
+  (profiles||[]).forEach(person=>{
+   $('listContent').append(createPersonCard(person,followed.includes(person.id),true));
+  });
  }catch(error){
   $('listContent').innerHTML='';
   const message=document.createElement('div');
@@ -590,6 +709,7 @@ async function showMyList(type){
   $('listContent').append(message);
  }
 }
+
 $('myFollowersBtn').addEventListener('click',()=>showMyList('followers'));
 $('myFollowingBtn').addEventListener('click',()=>showMyList('following'));
 $('closeLists').addEventListener('click',()=>{
@@ -598,17 +718,21 @@ $('closeLists').addEventListener('click',()=>{
 
 async function initialize(){
  updateAuthUI();
+
  if(!window.supabase||!window.supabase.createClient){
   $('authStatus').textContent='Library error';
   $('feed').innerHTML='<div class="panel empty">Supabase library did not load. Check your internet connection and refresh.</div>';
   return;
  }
+
  try{
   supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+
   supabaseClient.auth.onAuthStateChange((_event,session)=>{
    currentUser=session?.user||null;
    if(!currentUser) currentProfile=null;
    updateAuthUI();
+
    if(currentUser){
     setTimeout(async()=>{
      try{
@@ -622,6 +746,7 @@ async function initialize(){
     loadPosts();
    }
   });
+
   await restoreSession();
  }catch(error){
   console.error('DAN.5 initialization:',error);
@@ -629,6 +754,7 @@ async function initialize(){
   $('feed').innerHTML='<div class="panel empty">DAN.5 could not start: '+error.message+'</div>';
  }
 }
+
 initialize();
 </script>
 </body>
