@@ -61,6 +61,11 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .person-info small{color:var(--muted);margin-top:3px}
 .section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .small-note{font-size:12px;color:var(--muted)}
+.notification-item{margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:14px;background:#0a1b30;cursor:pointer}
+.notification-item.unread{border-color:var(--cyan);background:#102b45}
+.notification-item p{margin:5px 0;overflow-wrap:anywhere}
+.notification-item small{color:var(--muted)}
+.nav-badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:20px;background:#e64b78;color:white;font-size:11px;font-weight:800}
 .stat{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
 .like-count{color:var(--muted);font-size:13px}
 .comment-area{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
@@ -101,7 +106,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <button class="active" data-page="home">⌂ Home</button>
   <button data-page="explore">⌕ Explore</button>
   <button data-page="videos">▶ Videos</button>
-  <button data-page="notifications">♧ Notifications</button>
+  <button data-page="notifications">♧ Notifications <span class="nav-badge hidden" id="desktopNotifBadge">0</span></button>
   <button data-page="profile">◎ Profile</button>
  </nav>
  <p class="muted" style="font-size:12px;margin-top:25px">A place to connect, create and share.</p>
@@ -164,7 +169,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </section>
 
 <section id="notificationsPage" class="panel hidden">
- <h2>Notifications</h2><p class="muted">Follow notifications will be added in a later update.</p>
+ <div class="section-title"><div><h2>Notifications</h2><p class="muted">Your follows and post likes appear here.</p></div><button class="secondary" id="markAllRead">Mark all as read</button></div>
+ <p class="notice" id="notificationMessage" aria-live="polite"></p>
+ <div id="notificationList"><div class="empty">Sign in to view notifications.</div></div>
 </section>
 
 <section id="profilePage" class="panel hidden">
@@ -208,7 +215,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
  <button class="active" data-page="home">Home</button>
  <button data-page="explore">Explore</button>
  <button data-page="videos">Videos</button>
- <button data-page="notifications">Alerts</button>
+ <button data-page="notifications">Alerts <span class="nav-badge hidden" id="mobileNotifBadge">0</span></button>
  <button data-page="profile">Profile</button>
 </nav>
 </div>
@@ -245,6 +252,7 @@ function setPage(page){
   btn.classList.toggle('active',btn.dataset.page===page);
  });
  if(page==='profile'&&currentUser) refreshMyProfile();
+ if(page==='notifications') loadNotifications();
 }
 document.querySelectorAll('[data-page]').forEach(btn=>{
  btn.addEventListener('click',()=>setPage(btn.dataset.page));
@@ -281,6 +289,7 @@ function updateAuthUI(){
  $('profileUsername').textContent=signedIn?(currentProfile?.username?'@'+currentProfile.username:''):'';
  $('profileAvatar').textContent=(signedIn?display:'D').trim().charAt(0).toUpperCase();
  $('accountUsername').textContent=signedIn?(currentProfile?.username?'@'+currentProfile.username:(currentUser.email?.split('@')[0]||'User')):'—';
+ if(!signedIn) updateNotificationBadge(0);
  $('profileHint').textContent=signedIn?'Your DAN.5 account and follow counts.':'Sign in to access your account and follow other creators.';
 }
 function makeUsername(user){
@@ -326,6 +335,7 @@ $('authForm').addEventListener('submit',async event=>{
     updateAuthUI();
     showAuth(false);
     await loadPosts();
+    await refreshNotificationBadge();
     await refreshMyProfile();
    }else{
     setMessage('Account created. Check your email to confirm it, then return and log in.');
@@ -362,6 +372,7 @@ $('logoutBtn').addEventListener('click',async()=>{
   $('myFollowers').textContent='0';
   $('myFollowing').textContent='0';
   await loadPosts();
+  updateNotificationBadge(0);
  }catch(error){alert(error.message);}
 });
 
@@ -377,6 +388,7 @@ async function restoreSession(){
   }
   updateAuthUI();
   await loadPosts();
+  await refreshNotificationBadge();
   if(currentUser) await refreshMyProfile();
  }catch(error){
   console.error(error);
@@ -392,6 +404,7 @@ async function restoreSession(){
 function renderPost(post){
  const article=document.createElement('article');
  article.className='panel post';
+ article.id='post-'+post.id;
 
  const head=document.createElement('div');
  head.className='post-head';
@@ -888,6 +901,174 @@ function createPersonCard(profile,followedByMe=false,showFollow=true){
  return card;
 }
 
+function updateNotificationBadge(count){
+ const value=Number(count)||0;
+ ['desktopNotifBadge','mobileNotifBadge'].forEach(id=>{
+  const badge=$(id);
+  if(!badge) return;
+  badge.textContent=value>99?'99+':String(value);
+  badge.classList.toggle('hidden',value===0);
+ });
+}
+
+async function refreshNotificationBadge(){
+ if(!currentUser||!supabaseClient){
+  updateNotificationBadge(0);
+  return;
+ }
+ try{
+  const {count,error}=await supabaseClient.from('notifications')
+   .select('id',{count:'exact',head:true})
+   .eq('recipient_id',currentUser.id)
+   .eq('is_read',false);
+  if(error) throw error;
+  updateNotificationBadge(count||0);
+ }catch(error){
+  console.error('Notification count:',error);
+ }
+}
+
+async function markNotificationRead(notificationId){
+ const {error}=await supabaseClient.from('notifications')
+  .update({is_read:true})
+  .eq('id',notificationId)
+  .eq('recipient_id',currentUser.id);
+ if(error) throw error;
+}
+
+async function loadNotifications(){
+ const list=$('notificationList');
+ const message=$('notificationMessage');
+ if(!currentUser){
+  list.innerHTML='<div class="empty">Please log in to view notifications.</div>';
+  updateNotificationBadge(0);
+  return;
+ }
+ list.innerHTML='<div class="empty">Loading notifications…</div>';
+ message.textContent='';
+ try{
+  const {data,error}=await supabaseClient.from('notifications')
+   .select('id,recipient_id,actor_id,type,post_id,is_read,created_at')
+   .eq('recipient_id',currentUser.id)
+   .order('created_at',{ascending:false})
+   .limit(100);
+  if(error) throw error;
+
+  const rows=data||[];
+  updateNotificationBadge(rows.filter(item=>!item.is_read).length);
+  list.innerHTML='';
+  if(!rows.length){
+   list.innerHTML='<div class="empty">You have no notifications yet.</div>';
+   return;
+  }
+
+  const actorIds=[...new Set(rows.map(item=>item.actor_id))];
+  const postIds=[...new Set(rows.filter(item=>item.post_id).map(item=>item.post_id))];
+  const [profilesResult,postsResult]=await Promise.all([
+   supabaseClient.from('profiles').select('id,display_name,username').in('id',actorIds),
+   postIds.length
+    ?supabaseClient.from('posts').select('id,content').in('id',postIds)
+    :Promise.resolve({data:[],error:null})
+  ]);
+  if(profilesResult.error) throw profilesResult.error;
+  if(postsResult.error) throw postsResult.error;
+
+  const people={};
+  (profilesResult.data||[]).forEach(person=>{
+   people[person.id]=person;
+  });
+  const posts={};
+  (postsResult.data||[]).forEach(post=>{
+   posts[post.id]=post;
+  });
+
+  rows.forEach(item=>{
+   const actor=people[item.actor_id]||{};
+   const actorName=actor.display_name||actor.username||'A DAN.5 user';
+   const card=document.createElement('div');
+   card.className='notification-item'+(item.is_read?'':' unread');
+
+   const title=document.createElement('b');
+   title.textContent=item.type==='follow'
+    ?actorName+' started following you.'
+    :actorName+' liked your post.';
+   const detail=document.createElement('p');
+   if(item.type==='like'){
+    const post=posts[item.post_id];
+    detail.textContent=post?.content
+     ?'Post: '+post.content.slice(0,140)
+     :'A post of yours received a like.';
+   }else{
+    detail.textContent=actor.username?'@'+actor.username:'Follow notification';
+   }
+   const date=document.createElement('small');
+   date.textContent=new Date(item.created_at).toLocaleString();
+   const state=document.createElement('small');
+   state.textContent=item.is_read?'Read':' • New';
+   state.style.color=item.is_read?'var(--muted)':'var(--cyan)';
+   card.append(title,detail,date,state);
+
+   card.addEventListener('click',async()=>{
+    try{
+     if(!item.is_read){
+      await markNotificationRead(item.id);
+      item.is_read=true;
+      card.classList.remove('unread');
+      state.textContent='Read';
+      await refreshNotificationBadge();
+     }
+     if(item.type==='like'&&item.post_id){
+      setPage('home');
+      setTimeout(()=>{
+       const target=$('post-'+item.post_id);
+       if(target){
+        target.scrollIntoView({behavior:'smooth',block:'center'});
+        target.style.outline='2px solid var(--cyan)';
+        setTimeout(()=>target.style.outline='',1800);
+       }else{
+        $('postMessage').textContent='That post is no longer available.';
+       }
+      },250);
+     }
+    }catch(error){
+     message.textContent='Could not update notification: '+error.message;
+    }
+   });
+   list.append(card);
+  });
+ }catch(error){
+  list.innerHTML='';
+  const failure=document.createElement('div');
+  failure.className='empty';
+  failure.textContent='Notifications could not load: '+error.message;
+  list.append(failure);
+  message.textContent='Check that the notifications table and policies were created successfully.';
+ }
+}
+
+$('markAllRead').addEventListener('click',async()=>{
+ if(!currentUser){
+  showAuth(true);
+  setMessage('Please log in first.',true);
+  return;
+ }
+ const button=$('markAllRead');
+ button.disabled=true;
+ try{
+  const {error}=await supabaseClient.from('notifications')
+   .update({is_read:true})
+   .eq('recipient_id',currentUser.id)
+   .eq('is_read',false);
+  if(error) throw error;
+  await loadNotifications();
+  $('notificationMessage').textContent='All notifications marked as read.';
+ }catch(error){
+  $('notificationMessage').textContent='Could not mark notifications as read: '+error.message;
+ }finally{
+  button.disabled=false;
+ }
+});
+
 async function searchPeople(){
  const query=$('userSearch').value.trim();
  const results=$('searchResults');
@@ -1017,9 +1198,11 @@ async function initialize(){
       console.error('Session profile:',error);
      }
      await loadPosts();
+     await refreshNotificationBadge();
     },0);
    }else{
     refreshMyProfile();
+    updateNotificationBadge(0);
     loadPosts();
    }
   });
