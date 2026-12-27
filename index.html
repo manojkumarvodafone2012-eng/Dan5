@@ -72,6 +72,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .comment-form{display:flex;gap:8px;margin-top:10px}
 .comment-form input{flex:1;min-width:0}
 .comment-delete{padding:5px 8px;font-size:12px}
+.image-picker{display:grid;gap:8px;margin:10px 0}
+.image-picker input{width:100%;padding:10px;border:1px dashed var(--line);border-radius:12px;background:#07182b;color:var(--muted)}
+.image-preview{display:none;max-width:100%;max-height:260px;object-fit:contain;border:1px solid var(--line);border-radius:14px}
+.post-image{display:block;width:auto;max-width:100%;max-height:560px;object-fit:contain;margin:12px 0;border-radius:14px;border:1px solid var(--line)}
 @media(max-width:980px){.layout{grid-template-columns:190px minmax(0,1fr)}.right{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:14px}.right .panel{height:max-content}}
 @media(max-width:650px){.shell{padding:12px}.top{align-items:flex-start}.brand{font-size:21px}.layout{display:block}.side{display:none}.right{display:block;margin-top:14px}.mobile-nav{position:sticky;bottom:8px;z-index:5;display:flex;justify-content:space-around;margin-top:14px;padding:8px;background:#0a1b30ed;border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(12px)}.mobile-nav button{padding:9px 10px;background:transparent;color:var(--muted)}.mobile-nav button.active{color:var(--cyan)}.hero{align-items:flex-start}.mascot{width:60px;height:60px}.status .pill{font-size:12px}.person{align-items:flex-start}.person button{padding:9px 11px}}
 </style>
@@ -129,10 +133,16 @@ button:disabled{opacity:.5;cursor:not-allowed}
  <section class="panel">
   <h3>Create a post</h3>
   <div class="composer">
-   <input id="postText" class="field" placeholder="What's happening?">
+   <input id="postText" class="field" placeholder="Write a caption…">
    <button id="postBtn">Post</button>
   </div>
-  <p class="small-note">Posts are stored in the DAN.5 database and can be viewed by other users.</p>
+  <div class="image-picker">
+   <label class="small-note" for="postImage">Add a photo (optional, max 5 MB)</label>
+   <input id="postImage" type="file" accept="image/*">
+   <img id="imagePreview" class="image-preview" alt="Selected photo preview">
+   <button id="removeImage" class="secondary hidden" type="button">Remove photo</button>
+  </div>
+  <p class="small-note">Posts and photos are stored in the DAN.5 database and can be viewed by other users.</p>
   <p class="notice" id="postMessage"></p>
  </section>
  <div id="feed"><div class="panel empty">Loading posts…</div></div>
@@ -189,7 +199,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
  <section class="panel">
   <h3>About DAN.5</h3>
   <p class="muted">Connect • Create • Share</p>
-  <p class="muted" style="font-size:12px">Login, posts, likes, comments and basic follow features are connected. Video features are coming later.</p>
+  <p class="muted" style="font-size:12px">Login, posts, photos, likes, comments and basic follow features are connected. Video features are coming later.</p>
  </section>
 </aside>
 </div>
@@ -403,7 +413,18 @@ function renderPost(post){
  head.append(avatar,identity);
 
  const paragraph=document.createElement('p');
- paragraph.textContent=post.content;
+ paragraph.textContent=post.content||'';
+
+ if(post.image_url){
+  const photo=document.createElement('img');
+  photo.className='post-image';
+  photo.src=post.image_url;
+  photo.alt='Post photo';
+  photo.loading='lazy';
+  article.append(head,paragraph,photo);
+ }else{
+  article.append(head,paragraph);
+ }
 
  const actions=document.createElement('div');
  actions.className='actions';
@@ -609,7 +630,7 @@ function renderPost(post){
  });
 
  actions.append(like,count,commentToggle);
- article.append(head,paragraph,actions,commentArea);
+ article.append(actions,commentArea);
  return article;
 }
 
@@ -621,7 +642,7 @@ async function loadPosts(){
   requireClient();
 
   const {data,error}=await supabaseClient.from('posts')
-   .select('id,user_id,content,created_at')
+   .select('id,user_id,content,image_url,created_at')
    .order('created_at',{ascending:false});
   if(error) throw error;
 
@@ -666,10 +687,46 @@ async function loadPosts(){
  }
 }
 
+function clearSelectedImage(){
+ $('postImage').value='';
+ $('imagePreview').removeAttribute('src');
+ $('imagePreview').style.display='none';
+ $('removeImage').classList.add('hidden');
+}
+
+$('postImage').addEventListener('change',()=>{
+ const file=$('postImage').files[0];
+ if(!file){
+  clearSelectedImage();
+  return;
+ }
+ if(!file.type.startsWith('image/')){
+  setPostMessage('Please select an image file.',true);
+  clearSelectedImage();
+  return;
+ }
+ if(file.size>5*1024*1024){
+  setPostMessage('Image must be 5 MB or smaller.',true);
+  clearSelectedImage();
+  return;
+ }
+ $('imagePreview').src=URL.createObjectURL(file);
+ $('imagePreview').style.display='block';
+ $('removeImage').classList.remove('hidden');
+ setPostMessage('');
+});
+
+$('removeImage').addEventListener('click',clearSelectedImage);
+
 $('postBtn').addEventListener('click',async()=>{
  const input=$('postText');
  const value=input.value.trim();
- if(!value) return;
+ const file=$('postImage').files[0];
+
+ if(!value&&!file){
+  setPostMessage('Write a caption or choose a photo.',true);
+  return;
+ }
 
  if(!currentUser){
   showAuth(true);
@@ -681,18 +738,46 @@ $('postBtn').addEventListener('click',async()=>{
  $('postBtn').textContent='Posting…';
  setPostMessage('');
 
+ let uploadedPath=null;
+
  try{
   requireClient();
+  let imageUrl=null;
+
+  if(file){
+   if(!file.type.startsWith('image/')||file.size>5*1024*1024){
+    throw new Error('Choose an image file of 5 MB or smaller.');
+   }
+
+   const extension=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
+   uploadedPath=currentUser.id+'/'+Date.now()+'-'+Math.random().toString(36).slice(2)+'.'+extension;
+
+   const {error:uploadError}=await supabaseClient.storage
+    .from('post-images')
+    .upload(uploadedPath,file,{contentType:file.type,upsert:false});
+   if(uploadError) throw uploadError;
+
+   const {data:publicData}=supabaseClient.storage
+    .from('post-images')
+    .getPublicUrl(uploadedPath);
+   imageUrl=publicData.publicUrl;
+  }
+
   const {error}=await supabaseClient.from('posts').insert({
    user_id:currentUser.id,
-   content:value
+   content:value||'Photo',
+   image_url:imageUrl
   });
   if(error) throw error;
 
   input.value='';
+  clearSelectedImage();
   setPostMessage('Post published.');
   await loadPosts();
  }catch(error){
+  if(uploadedPath){
+   await supabaseClient.storage.from('post-images').remove([uploadedPath]).catch(()=>{});
+  }
   setPostMessage('Post failed: '+error.message,true);
  }finally{
   $('postBtn').disabled=false;
