@@ -63,6 +63,15 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .small-note{font-size:12px;color:var(--muted)}
 .stat{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
 .like-count{color:var(--muted);font-size:13px}
+.comment-area{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.comment-list{display:grid;gap:9px;margin:10px 0}
+.comment-item{background:#07182b;border:1px solid var(--line);border-radius:12px;padding:10px}
+.comment-top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.comment-top small{color:var(--muted)}
+.comment-item p{margin:7px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.comment-form{display:flex;gap:8px;margin-top:10px}
+.comment-form input{flex:1;min-width:0}
+.comment-delete{padding:5px 8px;font-size:12px}
 @media(max-width:980px){.layout{grid-template-columns:190px minmax(0,1fr)}.right{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:14px}.right .panel{height:max-content}}
 @media(max-width:650px){.shell{padding:12px}.top{align-items:flex-start}.brand{font-size:21px}.layout{display:block}.side{display:none}.right{display:block;margin-top:14px}.mobile-nav{position:sticky;bottom:8px;z-index:5;display:flex;justify-content:space-around;margin-top:14px;padding:8px;background:#0a1b30ed;border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(12px)}.mobile-nav button{padding:9px 10px;background:transparent;color:var(--muted)}.mobile-nav button.active{color:var(--cyan)}.hero{align-items:flex-start}.mascot{width:60px;height:60px}.status .pill{font-size:12px}.person{align-items:flex-start}.person button{padding:9px 11px}}
 </style>
@@ -180,7 +189,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
  <section class="panel">
   <h3>About DAN.5</h3>
   <p class="muted">Connect • Create • Share</p>
-  <p class="muted" style="font-size:12px">Login, posts, likes and basic follow features are connected. Comments and videos are not connected yet.</p>
+  <p class="muted" style="font-size:12px">Login, posts, likes, comments and basic follow features are connected. Video features are coming later.</p>
  </section>
 </aside>
 </div>
@@ -442,14 +451,172 @@ function renderPost(post){
   }
  });
 
- actions.append(like,count);
- article.append(head,paragraph,actions);
+ const commentToggle=document.createElement('button');
+ commentToggle.className='secondary';
+ commentToggle.textContent='Comments';
+
+ const commentArea=document.createElement('div');
+ commentArea.className='comment-area hidden';
+
+ const commentList=document.createElement('div');
+ commentList.className='comment-list';
+
+ const commentForm=document.createElement('form');
+ commentForm.className='comment-form';
+
+ const commentInput=document.createElement('input');
+ commentInput.className='field';
+ commentInput.type='text';
+ commentInput.maxLength=1000;
+ commentInput.placeholder='Write a comment…';
+ commentInput.required=true;
+
+ const commentSubmit=document.createElement('button');
+ commentSubmit.type='submit';
+ commentSubmit.textContent='Send';
+
+ const commentMessage=document.createElement('p');
+ commentMessage.className='small-note';
+
+ commentForm.append(commentInput,commentSubmit);
+ commentArea.append(commentList,commentForm,commentMessage);
+
+ let commentsLoaded=false;
+
+ async function refreshComments(){
+  commentList.innerHTML='<div class="small-note">Loading comments…</div>';
+  try{
+   const {data,error}=await supabaseClient.from('comments')
+    .select('id,user_id,content,created_at')
+    .eq('post_id',post.id)
+    .order('created_at',{ascending:true});
+   if(error) throw error;
+
+   const rows=data||[];
+   const userIds=[...new Set(rows.map(row=>row.user_id))];
+   let profiles=[];
+
+   if(userIds.length){
+    const result=await supabaseClient.from('profiles')
+     .select('id,display_name').in('id',userIds);
+    if(result.error) throw result.error;
+    profiles=result.data||[];
+   }
+
+   const names={};
+   profiles.forEach(profile=>{
+    names[profile.id]=profile.display_name||'DAN.5 User';
+   });
+
+   commentList.innerHTML='';
+
+   if(!rows.length){
+    commentList.innerHTML='<div class="small-note">No comments yet. Start the conversation.</div>';
+   }
+
+   rows.forEach(row=>{
+    const item=document.createElement('div');
+    item.className='comment-item';
+
+    const top=document.createElement('div');
+    top.className='comment-top';
+
+    const author=document.createElement('b');
+    author.textContent=names[row.user_id]||'DAN.5 User';
+
+    const date=document.createElement('small');
+    date.textContent=new Date(row.created_at).toLocaleString();
+
+    top.append(author,date);
+    item.append(top);
+
+    const body=document.createElement('p');
+    body.textContent=row.content;
+    item.append(body);
+
+    if(currentUser&&row.user_id===currentUser.id){
+     const del=document.createElement('button');
+     del.type='button';
+     del.className='secondary comment-delete';
+     del.textContent='Delete';
+
+     del.addEventListener('click',async()=>{
+      del.disabled=true;
+      try{
+       const {error}=await supabaseClient.from('comments')
+        .delete().eq('id',row.id).eq('user_id',currentUser.id);
+       if(error) throw error;
+       await refreshComments();
+      }catch(error){
+       alert('Could not delete comment: '+error.message);
+       del.disabled=false;
+      }
+     });
+
+     item.append(del);
+    }
+
+    commentList.append(item);
+   });
+
+   commentsLoaded=true;
+  }catch(error){
+   commentList.innerHTML='';
+   const err=document.createElement('div');
+   err.className='small-note';
+   err.textContent='Comments could not load: '+error.message;
+   commentList.append(err);
+  }
+ }
+
+ commentToggle.addEventListener('click',async()=>{
+  const opening=commentArea.classList.contains('hidden');
+  commentArea.classList.toggle('hidden',!opening);
+  if(opening&&!commentsLoaded) await refreshComments();
+ });
+
+ commentForm.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const value=commentInput.value.trim();
+  if(!value) return;
+
+  if(!currentUser){
+   showAuth(true);
+   setMessage('Please log in to comment.',true);
+   return;
+  }
+
+  commentSubmit.disabled=true;
+  commentSubmit.textContent='Sending…';
+  commentMessage.textContent='';
+
+  try{
+   const {error}=await supabaseClient.from('comments').insert({
+    post_id:post.id,
+    user_id:currentUser.id,
+    content:value
+   });
+   if(error) throw error;
+
+   commentInput.value='';
+   await refreshComments();
+  }catch(error){
+   commentMessage.textContent='Comment failed: '+error.message;
+  }finally{
+   commentSubmit.disabled=false;
+   commentSubmit.textContent='Send';
+  }
+ });
+
+ actions.append(like,count,commentToggle);
+ article.append(head,paragraph,actions,commentArea);
  return article;
 }
 
 async function loadPosts(){
  const feed=$('feed');
  feed.innerHTML='<div class="panel empty">Loading posts…</div>';
+
  try{
   requireClient();
 
@@ -459,6 +626,7 @@ async function loadPosts(){
   if(error) throw error;
 
   feed.innerHTML='';
+
   if(!data||data.length===0){
    feed.innerHTML='<div class="panel empty">No posts yet. Be the first to share something.</div>';
    return;
@@ -512,6 +680,7 @@ $('postBtn').addEventListener('click',async()=>{
  $('postBtn').disabled=true;
  $('postBtn').textContent='Posting…';
  setPostMessage('');
+
  try{
   requireClient();
   const {error}=await supabaseClient.from('posts').insert({
@@ -519,6 +688,7 @@ $('postBtn').addEventListener('click',async()=>{
    content:value
   });
   if(error) throw error;
+
   input.value='';
   setPostMessage('Post published.');
   await loadPosts();
@@ -535,16 +705,20 @@ async function getFollowCounts(userId){
   supabaseClient.from('follows').select('*',{count:'exact',head:true}).eq('following_id',userId),
   supabaseClient.from('follows').select('*',{count:'exact',head:true}).eq('follower_id',userId)
  ]);
+
  if(followers.error) throw followers.error;
  if(following.error) throw following.error;
+
  return {followers:followers.count||0,following:following.count||0};
 }
 
 async function getFollowedIds(){
  if(!currentUser) return [];
+
  const {data,error}=await supabaseClient.from('follows')
   .select('following_id')
   .eq('follower_id',currentUser.id);
+
  if(error) throw error;
  return (data||[]).map(row=>row.following_id);
 }
@@ -555,11 +729,14 @@ async function refreshMyProfile(){
   $('myFollowing').textContent='0';
   return;
  }
+
  try{
   const counts=await getFollowCounts(currentUser.id);
   $('myFollowers').textContent=counts.followers;
   $('myFollowing').textContent=counts.following;
- }catch(error){console.error('Could not load follow counts:',error);}
+ }catch(error){
+  console.error('Could not load follow counts:',error);
+ }
 }
 
 function createPersonCard(profile,followedByMe=false,showFollow=true){
@@ -606,8 +783,10 @@ function createPersonCard(profile,followedByMe=false,showFollow=true){
      });
      if(error) throw error;
     }
+
     await searchPeople();
     await refreshMyProfile();
+
     if(!$('profileLists').classList.contains('hidden')){
      const title=$('listTitle').dataset.type;
      if(title) await showMyList(title);
@@ -617,8 +796,10 @@ function createPersonCard(profile,followedByMe=false,showFollow=true){
     btn.disabled=false;
    }
   });
+
   card.append(btn);
  }
+
  return card;
 }
 
@@ -626,10 +807,12 @@ async function searchPeople(){
  const query=$('userSearch').value.trim();
  const results=$('searchResults');
  $('searchMessage').textContent='';
+
  if(!query){
   results.innerHTML='<div class="empty">Enter a username or display name.</div>';
   return;
  }
+
  try{
   requireClient();
   $('searchBtn').disabled=true;
@@ -644,11 +827,14 @@ async function searchPeople(){
 
   const followed=await getFollowedIds();
   results.innerHTML='';
+
   const people=(data||[]).filter(person=>person.id!==currentUser?.id);
+
   if(people.length===0){
    results.innerHTML='<div class="empty">No people found.</div>';
    return;
   }
+
   people.forEach(person=>{
    results.append(createPersonCard(person,followed.includes(person.id),true));
   });
@@ -671,6 +857,7 @@ async function showMyList(type){
   setMessage('Please log in first.',true);
   return;
  }
+
  const isFollowers=type==='followers';
  $('profileLists').classList.remove('hidden');
  $('listTitle').textContent=isFollowers?'Your Followers':'You Follow';
@@ -680,12 +867,14 @@ async function showMyList(type){
  try{
   const column=isFollowers?'follower_id':'following_id';
   const match=isFollowers?'following_id':'follower_id';
+
   const {data,error}=await supabaseClient.from('follows')
    .select('follower_id,following_id')
    .eq(match,currentUser.id);
   if(error) throw error;
 
   const ids=(data||[]).map(row=>row[column]);
+
   if(ids.length===0){
    $('listContent').innerHTML='<div class="empty">No people here yet.</div>';
    return;
@@ -698,6 +887,7 @@ async function showMyList(type){
 
   const followed=await getFollowedIds();
   $('listContent').innerHTML='';
+
   (profiles||[]).forEach(person=>{
    $('listContent').append(createPersonCard(person,followed.includes(person.id),true));
   });
@@ -738,7 +928,9 @@ async function initialize(){
      try{
       await ensureProfile(currentUser);
       await refreshMyProfile();
-     }catch(error){console.error('Session profile:',error);}
+     }catch(error){
+      console.error('Session profile:',error);
+     }
      await loadPosts();
     },0);
    }else{
