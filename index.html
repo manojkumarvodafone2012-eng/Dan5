@@ -536,6 +536,59 @@ function renderPost(post){
   }
  });
 
+ // Only the author of a post can see and use its delete control.
+ let deleteButton=null;
+ if(currentUser&&post.user_id===currentUser.id){
+  deleteButton=document.createElement('button');
+  deleteButton.type='button';
+  deleteButton.className='secondary';
+  deleteButton.textContent='Delete Post';
+  deleteButton.addEventListener('click',async()=>{
+   if(!currentUser||currentUser.id!==post.user_id){
+    alert('You can delete only your own post.');
+    return;
+   }
+   if(!confirm('Delete this post permanently? Its likes and comments may also be removed by database rules.')){
+    return;
+   }
+   deleteButton.disabled=true;
+   deleteButton.textContent='Deleting…';
+   try{
+    const {error}=await supabaseClient.from('posts')
+     .delete()
+     .eq('id',post.id)
+     .eq('user_id',currentUser.id);
+    if(error) throw error;
+
+    // Remove the associated image from the public post-images bucket.
+    if(post.image_url){
+     const marker='/storage/v1/object/public/post-images/';
+     const markerIndex=post.image_url.indexOf(marker);
+     if(markerIndex!==-1){
+      const encodedPath=post.image_url.slice(markerIndex+marker.length).split('?')[0];
+      const imagePath=encodedPath.split('/').map(part=>{
+       try{return decodeURIComponent(part);}catch(_){return part;}
+      }).join('/');
+      if(imagePath){
+       const {error:storageError}=await supabaseClient.storage
+        .from('post-images').remove([imagePath]);
+       if(storageError) console.warn('Post deleted, but image cleanup failed:',storageError);
+      }
+     }
+    }
+    article.remove();
+    const feed=$('feed');
+    if(!feed.querySelector('.post')){
+     feed.innerHTML='<div class="panel empty">No posts yet. Be the first to share something.</div>';
+    }
+   }catch(error){
+    alert('Could not delete post: '+error.message);
+    deleteButton.disabled=false;
+    deleteButton.textContent='Delete Post';
+   }
+  });
+ }
+
  const commentToggle=document.createElement('button');
  commentToggle.className='secondary';
  commentToggle.textContent='Comments';
@@ -694,6 +747,7 @@ function renderPost(post){
  });
 
  actions.append(like,count,commentToggle);
+ if(deleteButton) actions.append(deleteButton);
  article.append(actions,commentArea);
  return article;
 }
