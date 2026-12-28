@@ -81,6 +81,12 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .image-picker input{width:100%;padding:10px;border:1px dashed var(--line);border-radius:12px;background:#07182b;color:var(--muted)}
 .image-preview{display:none;max-width:100%;max-height:260px;object-fit:contain;border:1px solid var(--line);border-radius:14px}
 .post-image{display:block;width:auto;max-width:100%;max-height:560px;object-fit:contain;margin:12px 0;border-radius:14px;border:1px solid var(--line)}
+.video-picker{display:grid;gap:8px;margin:12px 0}
+.video-picker input{width:100%;padding:10px;border:1px dashed var(--line);border-radius:12px;background:#07182b;color:var(--muted)}
+.video-preview{display:none;width:100%;max-height:420px;background:#000;border-radius:14px}
+.video-player{display:block;width:100%;max-height:620px;background:#000;border-radius:14px;margin:12px 0}
+.video-card{margin-top:14px}
+.video-caption{white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:980px){.layout{grid-template-columns:190px minmax(0,1fr)}.right{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:14px}.right .panel{height:max-content}}
 @media(max-width:650px){.shell{padding:12px}.top{align-items:flex-start}.brand{font-size:21px}.layout{display:block}.side{display:none}.right{display:block;margin-top:14px}.mobile-nav{position:sticky;bottom:8px;z-index:5;display:flex;justify-content:space-around;margin-top:14px;padding:8px;background:#0a1b30ed;border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(12px)}.mobile-nav button{padding:9px 10px;background:transparent;color:var(--muted)}.mobile-nav button.active{color:var(--cyan)}.hero{align-items:flex-start}.mascot{width:60px;height:60px}.status .pill{font-size:12px}.person{align-items:flex-start}.person button{padding:9px 11px}}
 </style>
@@ -165,7 +171,18 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </section>
 
 <section id="videosPage" class="panel hidden">
- <h2>Videos</h2><p class="muted">Video upload and playback are not connected yet.</p>
+ <h2>Reels</h2>
+ <p class="muted">Share short videos with the DAN.5 community.</p>
+ <div class="video-picker">
+  <label class="small-note" for="videoFile">Choose a video (MP4, WebM or OGG; max 50 MB)</label>
+  <input id="videoFile" type="file" accept="video/mp4,video/webm,video/ogg">
+  <video id="videoPreview" class="video-preview" controls playsinline></video>
+  <input id="videoCaption" class="field" maxlength="1000" placeholder="Write a caption…">
+  <button id="uploadVideoBtn" type="button">Upload video</button>
+  <p class="notice" id="videoMessage" aria-live="polite"></p>
+ </div>
+ <div style="border-top:1px solid var(--line);margin:18px 0"></div>
+ <div id="videoFeed"><div class="empty">Loading videos…</div></div>
 </section>
 
 <section id="notificationsPage" class="panel hidden">
@@ -206,7 +223,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
  <section class="panel">
   <h3>About DAN.5</h3>
   <p class="muted">Connect • Create • Share</p>
-  <p class="muted" style="font-size:12px">Login, posts, photos, likes, comments and basic follow features are connected. Video features are coming later.</p>
+  <p class="muted" style="font-size:12px">Login, posts, photos, likes, comments, follow and Reels features are connected.</p>
  </section>
 </aside>
 </div>
@@ -253,6 +270,7 @@ function setPage(page){
  });
  if(page==='profile'&&currentUser) refreshMyProfile();
  if(page==='notifications') loadNotifications();
+ if(page==='videos') loadVideos();
 }
 document.querySelectorAll('[data-page]').forEach(btn=>{
  btn.addEventListener('click',()=>setPage(btn.dataset.page));
@@ -456,192 +474,112 @@ function renderPost(post){
    setMessage('Please log in to like a post.',true);
    return;
   }
-
   like.disabled=true;
   try{
    if(post.likedByMe){
-    const {error}=await supabaseClient.from('likes')
-     .delete()
-     .eq('post_id',post.id)
-     .eq('user_id',currentUser.id);
+    const {error}=await supabaseClient.from('likes').delete().eq('post_id',post.id).eq('user_id',currentUser.id);
     if(error) throw error;
     post.likedByMe=false;
     post.likeCount=Math.max(0,(post.likeCount||0)-1);
    }else{
-    const {error}=await supabaseClient.from('likes')
-     .insert({post_id:post.id,user_id:currentUser.id});
+    const {error}=await supabaseClient.from('likes').insert({post_id:post.id,user_id:currentUser.id});
     if(error) throw error;
     post.likedByMe=true;
     post.likeCount=(post.likeCount||0)+1;
    }
-
    like.textContent=post.likedByMe?'♥ Unlike':'♡ Like';
    like.className=post.likedByMe?'liked':'secondary';
    count.textContent=post.likeCount+' Likes';
-  }catch(error){
-   alert('Like action failed: '+error.message);
-  }finally{
-   like.disabled=false;
-  }
+  }catch(error){alert('Like action failed: '+error.message);}
+  finally{like.disabled=false;}
  });
 
  const commentToggle=document.createElement('button');
  commentToggle.className='secondary';
  commentToggle.textContent='Comments';
-
  const commentArea=document.createElement('div');
  commentArea.className='comment-area hidden';
-
  const commentList=document.createElement('div');
  commentList.className='comment-list';
-
  const commentForm=document.createElement('form');
  commentForm.className='comment-form';
-
  const commentInput=document.createElement('input');
  commentInput.className='field';
  commentInput.type='text';
  commentInput.maxLength=1000;
  commentInput.placeholder='Write a comment…';
  commentInput.required=true;
-
  const commentSubmit=document.createElement('button');
  commentSubmit.type='submit';
  commentSubmit.textContent='Send';
-
  const commentMessage=document.createElement('p');
  commentMessage.className='small-note';
-
  commentForm.append(commentInput,commentSubmit);
  commentArea.append(commentList,commentForm,commentMessage);
-
  let commentsLoaded=false;
 
  async function refreshComments(){
   commentList.innerHTML='<div class="small-note">Loading comments…</div>';
   try{
-   const {data,error}=await supabaseClient.from('comments')
-    .select('id,user_id,content,created_at')
-    .eq('post_id',post.id)
-    .order('created_at',{ascending:true});
+   const {data,error}=await supabaseClient.from('comments').select('id,user_id,content,created_at').eq('post_id',post.id).order('created_at',{ascending:true});
    if(error) throw error;
-
    const rows=data||[];
    const userIds=[...new Set(rows.map(row=>row.user_id))];
    let profiles=[];
-
    if(userIds.length){
-    const result=await supabaseClient.from('profiles')
-     .select('id,display_name').in('id',userIds);
+    const result=await supabaseClient.from('profiles').select('id,display_name').in('id',userIds);
     if(result.error) throw result.error;
     profiles=result.data||[];
    }
-
    const names={};
-   profiles.forEach(profile=>{
-    names[profile.id]=profile.display_name||'DAN.5 User';
-   });
-
+   profiles.forEach(profile=>{names[profile.id]=profile.display_name||'DAN.5 User';});
    commentList.innerHTML='';
-
-   if(!rows.length){
-    commentList.innerHTML='<div class="small-note">No comments yet. Start the conversation.</div>';
-   }
-
+   if(!rows.length) commentList.innerHTML='<div class="small-note">No comments yet. Start the conversation.</div>';
    rows.forEach(row=>{
-    const item=document.createElement('div');
-    item.className='comment-item';
-
-    const top=document.createElement('div');
-    top.className='comment-top';
-
-    const author=document.createElement('b');
-    author.textContent=names[row.user_id]||'DAN.5 User';
-
-    const date=document.createElement('small');
-    date.textContent=new Date(row.created_at).toLocaleString();
-
-    top.append(author,date);
-    item.append(top);
-
-    const body=document.createElement('p');
-    body.textContent=row.content;
-    item.append(body);
-
+    const item=document.createElement('div');item.className='comment-item';
+    const top=document.createElement('div');top.className='comment-top';
+    const author=document.createElement('b');author.textContent=names[row.user_id]||'DAN.5 User';
+    const date=document.createElement('small');date.textContent=new Date(row.created_at).toLocaleString();
+    top.append(author,date);item.append(top);
+    const body=document.createElement('p');body.textContent=row.content;item.append(body);
     if(currentUser&&row.user_id===currentUser.id){
-     const del=document.createElement('button');
-     del.type='button';
-     del.className='secondary comment-delete';
-     del.textContent='Delete';
-
+     const del=document.createElement('button');del.type='button';del.className='secondary comment-delete';del.textContent='Delete';
      del.addEventListener('click',async()=>{
       del.disabled=true;
       try{
-       const {error}=await supabaseClient.from('comments')
-        .delete().eq('id',row.id).eq('user_id',currentUser.id);
+       const {error}=await supabaseClient.from('comments').delete().eq('id',row.id).eq('user_id',currentUser.id);
        if(error) throw error;
        await refreshComments();
-      }catch(error){
-       alert('Could not delete comment: '+error.message);
-       del.disabled=false;
-      }
+      }catch(error){alert('Could not delete comment: '+error.message);del.disabled=false;}
      });
-
      item.append(del);
     }
-
     commentList.append(item);
    });
-
    commentsLoaded=true;
   }catch(error){
    commentList.innerHTML='';
-   const err=document.createElement('div');
-   err.className='small-note';
-   err.textContent='Comments could not load: '+error.message;
-   commentList.append(err);
+   const err=document.createElement('div');err.className='small-note';err.textContent='Comments could not load: '+error.message;commentList.append(err);
   }
  }
-
  commentToggle.addEventListener('click',async()=>{
   const opening=commentArea.classList.contains('hidden');
   commentArea.classList.toggle('hidden',!opening);
   if(opening&&!commentsLoaded) await refreshComments();
  });
-
  commentForm.addEventListener('submit',async event=>{
   event.preventDefault();
   const value=commentInput.value.trim();
   if(!value) return;
-
-  if(!currentUser){
-   showAuth(true);
-   setMessage('Please log in to comment.',true);
-   return;
-  }
-
-  commentSubmit.disabled=true;
-  commentSubmit.textContent='Sending…';
-  commentMessage.textContent='';
-
+  if(!currentUser){showAuth(true);setMessage('Please log in to comment.',true);return;}
+  commentSubmit.disabled=true;commentSubmit.textContent='Sending…';commentMessage.textContent='';
   try{
-   const {error}=await supabaseClient.from('comments').insert({
-    post_id:post.id,
-    user_id:currentUser.id,
-    content:value
-   });
+   const {error}=await supabaseClient.from('comments').insert({post_id:post.id,user_id:currentUser.id,content:value});
    if(error) throw error;
-
-   commentInput.value='';
-   await refreshComments();
-  }catch(error){
-   commentMessage.textContent='Comment failed: '+error.message;
-  }finally{
-   commentSubmit.disabled=false;
-   commentSubmit.textContent='Send';
-  }
+   commentInput.value='';await refreshComments();
+  }catch(error){commentMessage.textContent='Comment failed: '+error.message;}
+  finally{commentSubmit.disabled=false;commentSubmit.textContent='Send';}
  });
-
  actions.append(like,count,commentToggle);
  article.append(actions,commentArea);
  return article;
@@ -650,40 +588,23 @@ function renderPost(post){
 async function loadPosts(){
  const feed=$('feed');
  feed.innerHTML='<div class="panel empty">Loading posts…</div>';
-
  try{
   requireClient();
-
-  const {data,error}=await supabaseClient.from('posts')
-   .select('id,user_id,content,image_url,created_at')
-   .order('created_at',{ascending:false});
+  const {data,error}=await supabaseClient.from('posts').select('id,user_id,content,image_url,created_at').order('created_at',{ascending:false});
   if(error) throw error;
-
   feed.innerHTML='';
-
-  if(!data||data.length===0){
-   feed.innerHTML='<div class="panel empty">No posts yet. Be the first to share something.</div>';
-   return;
-  }
-
+  if(!data||data.length===0){feed.innerHTML='<div class="panel empty">No posts yet. Be the first to share something.</div>';return;}
   const ids=[...new Set(data.map(post=>post.user_id))];
   const postIds=data.map(post=>post.id);
-
   const [profileResult,likesResult]=await Promise.all([
    supabaseClient.from('profiles').select('id,display_name').in('id',ids),
    supabaseClient.from('likes').select('post_id,user_id').in('post_id',postIds)
   ]);
-
   if(profileResult.error) throw profileResult.error;
   if(likesResult.error) throw likesResult.error;
-
   const names={};
-  (profileResult.data||[]).forEach(profile=>{
-   names[profile.id]=profile.display_name;
-  });
-
+  (profileResult.data||[]).forEach(profile=>{names[profile.id]=profile.display_name;});
   const likeRows=likesResult.data||[];
-
   data.forEach(post=>{
    post.author_name=names[post.user_id]||'DAN.5 User';
    const postLikes=likeRows.filter(row=>row.post_id===post.id);
@@ -693,10 +614,7 @@ async function loadPosts(){
   });
  }catch(error){
   feed.innerHTML='';
-  const message=document.createElement('div');
-  message.className='panel empty';
-  message.textContent='Posts could not load: '+error.message;
-  feed.append(message);
+  const message=document.createElement('div');message.className='panel empty';message.textContent='Posts could not load: '+error.message;feed.append(message);
  }
 }
 
@@ -706,515 +624,424 @@ function clearSelectedImage(){
  $('imagePreview').style.display='none';
  $('removeImage').classList.add('hidden');
 }
-
 $('postImage').addEventListener('change',()=>{
  const file=$('postImage').files[0];
- if(!file){
-  clearSelectedImage();
-  return;
- }
- if(!file.type.startsWith('image/')){
-  setPostMessage('Please select an image file.',true);
-  clearSelectedImage();
-  return;
- }
- if(file.size>5*1024*1024){
-  setPostMessage('Image must be 5 MB or smaller.',true);
-  clearSelectedImage();
-  return;
- }
+ if(!file){clearSelectedImage();return;}
+ if(!file.type.startsWith('image/')){setPostMessage('Please select an image file.',true);clearSelectedImage();return;}
+ if(file.size>5*1024*1024){setPostMessage('Image must be 5 MB or smaller.',true);clearSelectedImage();return;}
  $('imagePreview').src=URL.createObjectURL(file);
  $('imagePreview').style.display='block';
  $('removeImage').classList.remove('hidden');
  setPostMessage('');
 });
-
 $('removeImage').addEventListener('click',clearSelectedImage);
 
 $('postBtn').addEventListener('click',async()=>{
- const input=$('postText');
- const value=input.value.trim();
- const file=$('postImage').files[0];
-
- if(!value&&!file){
-  setPostMessage('Write a caption or choose a photo.',true);
-  return;
- }
-
- if(!currentUser){
-  showAuth(true);
-  setMessage('Please log in before creating a post.',true);
-  return;
- }
-
- $('postBtn').disabled=true;
- $('postBtn').textContent='Posting…';
- setPostMessage('');
-
+ const input=$('postText');const value=input.value.trim();const file=$('postImage').files[0];
+ if(!value&&!file){setPostMessage('Write a caption or choose a photo.',true);return;}
+ if(!currentUser){showAuth(true);setMessage('Please log in before creating a post.',true);return;}
+ $('postBtn').disabled=true;$('postBtn').textContent='Posting…';setPostMessage('');
  let uploadedPath=null;
-
  try{
-  requireClient();
-  let imageUrl=null;
-
+  requireClient();let imageUrl=null;
   if(file){
-   if(!file.type.startsWith('image/')||file.size>5*1024*1024){
-    throw new Error('Choose an image file of 5 MB or smaller.');
-   }
-
+   if(!file.type.startsWith('image/')||file.size>5*1024*1024) throw new Error('Choose an image file of 5 MB or smaller.');
    const extension=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
    uploadedPath=currentUser.id+'/'+Date.now()+'-'+Math.random().toString(36).slice(2)+'.'+extension;
-
-   const {error:uploadError}=await supabaseClient.storage
-    .from('post-images')
-    .upload(uploadedPath,file,{contentType:file.type,upsert:false});
+   const {error:uploadError}=await supabaseClient.storage.from('post-images').upload(uploadedPath,file,{contentType:file.type,upsert:false});
    if(uploadError) throw uploadError;
-
-   const {data:publicData}=supabaseClient.storage
-    .from('post-images')
-    .getPublicUrl(uploadedPath);
+   const {data:publicData}=supabaseClient.storage.from('post-images').getPublicUrl(uploadedPath);
    imageUrl=publicData.publicUrl;
   }
-
-  const {error}=await supabaseClient.from('posts').insert({
-   user_id:currentUser.id,
-   content:value||'Photo',
-   image_url:imageUrl
-  });
+  const {error}=await supabaseClient.from('posts').insert({user_id:currentUser.id,content:value||'Photo',image_url:imageUrl});
   if(error) throw error;
-
-  input.value='';
-  clearSelectedImage();
-  setPostMessage('Post published.');
-  await loadPosts();
+  input.value='';clearSelectedImage();setPostMessage('Post published.');await loadPosts();
  }catch(error){
-  if(uploadedPath){
-   await supabaseClient.storage.from('post-images').remove([uploadedPath]).catch(()=>{});
-  }
+  if(uploadedPath){await supabaseClient.storage.from('post-images').remove([uploadedPath]).catch(()=>{});}
   setPostMessage('Post failed: '+error.message,true);
- }finally{
-  $('postBtn').disabled=false;
-  $('postBtn').textContent='Post';
- }
+ }finally{$('postBtn').disabled=false;$('postBtn').textContent='Post';}
 });
+
+/* REELS / VIDEO SYSTEM */
+function setVideoMessage(message,isError=false){
+ $('videoMessage').textContent=message||'';
+ $('videoMessage').style.color=isError?'#ff9b9b':'#ffd58a';
+}
+function clearVideoSelection(){
+ const preview=$('videoPreview');
+ if(preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
+ preview.removeAttribute('src');preview.load();preview.style.display='none';preview.dataset.objectUrl='';
+ $('videoFile').value='';
+}
+$('videoFile').addEventListener('change',()=>{
+ const file=$('videoFile').files[0];
+ if(!file){clearVideoSelection();return;}
+ if(!file.type.startsWith('video/')){setVideoMessage('Please choose a video file.',true);clearVideoSelection();return;}
+ if(file.size>50*1024*1024){setVideoMessage('Video must be 50 MB or smaller.',true);clearVideoSelection();return;}
+ const preview=$('videoPreview');
+ if(preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
+ const url=URL.createObjectURL(file);
+ preview.src=url;preview.dataset.objectUrl=url;preview.style.display='block';
+ setVideoMessage('Video selected.');
+});
+$('uploadVideoBtn').addEventListener('click',async()=>{
+ const file=$('videoFile').files[0];const caption=$('videoCaption').value.trim();
+ if(!file){setVideoMessage('Choose a video first.',true);return;}
+ if(!currentUser){showAuth(true);setMessage('Please log in before uploading a video.',true);return;}
+ if(!file.type.startsWith('video/')||file.size>50*1024*1024){setVideoMessage('Choose a supported video of 50 MB or smaller.',true);return;}
+ const button=$('uploadVideoBtn');button.disabled=true;button.textContent='Uploading…';setVideoMessage('');
+ let uploadedPath=null;
+ try{
+  requireClient();
+  const extension=(file.name.split('.').pop()||'mp4').toLowerCase().replace(/[^a-z0-9]/g,'')||'mp4';
+  uploadedPath=currentUser.id+'/'+Date.now()+'-'+Math.random().toString(36).slice(2)+'.'+extension;
+  const {error:uploadError}=await supabaseClient.storage.from('dan5-videos').upload(uploadedPath,file,{contentType:file.type,upsert:false});
+  if(uploadError) throw uploadError;
+  const {data:publicData}=supabaseClient.storage.from('dan5-videos').getPublicUrl(uploadedPath);
+  const {error:insertError}=await supabaseClient.from('videos').insert({user_id:currentUser.id,video_url:publicData.publicUrl,caption:caption});
+  if(insertError) throw insertError;
+  $('videoCaption').value='';clearVideoSelection();setVideoMessage('Video published.');await loadVideos();
+ }catch(error){
+  if(uploadedPath){try{await supabaseClient.storage.from('dan5-videos').remove([uploadedPath]);}catch(_){}}
+  setVideoMessage('Video upload failed: '+error.message,true);
+ }finally{button.disabled=false;button.textContent='Upload video';}
+});
+
+function renderVideo(video){
+ const card=document.createElement('article');card.className='panel video-card';card.id='video-'+video.id;
+ const head=document.createElement('div');head.className='post-head';
+ const avatar=document.createElement('div');avatar.className='avatar';avatar.textContent=(video.author_name||'D').trim().charAt(0).toUpperCase();
+ const identity=document.createElement('div');
+ const author=document.createElement('b');author.textContent=video.author_name||'DAN.5 User';
+ const date=document.createElement('div');date.className='muted';date.style.fontSize='12px';date.textContent=new Date(video.created_at).toLocaleString();
+ identity.append(author,date);head.append(avatar,identity);card.append(head);
+ const caption=document.createElement('p');caption.className='video-caption';caption.textContent=video.caption||'';card.append(caption);
+ const player=document.createElement('video');player.className='video-player';player.src=video.video_url;player.controls=true;player.playsInline=true;player.preload='metadata';card.append(player);
+ const actions=document.createElement('div');actions.className='actions';
+ const like=document.createElement('button');like.className=video.likedByMe?'liked':'secondary';like.textContent=video.likedByMe?'♥ Unlike':'♡ Like';
+ const count=document.createElement('span');count.className='like-count';count.textContent=(video.likeCount||0)+' Likes';
+ like.addEventListener('click',async()=>{
+  if(!currentUser){showAuth(true);setMessage('Please log in to like a video.',true);return;}
+  like.disabled=true;
+  try{
+   if(video.likedByMe){
+    const {error}=await supabaseClient.from('video_likes').delete().eq('video_id',video.id).eq('user_id',currentUser.id);
+    if(error)throw error;video.likedByMe=false;video.likeCount=Math.max(0,video.likeCount-1);
+   }else{
+    const {error}=await supabaseClient.from('video_likes').insert({video_id:video.id,user_id:currentUser.id});
+    if(error)throw error;video.likedByMe=true;video.likeCount++;
+   }
+   like.textContent=video.likedByMe?'♥ Unlike':'♡ Like';like.className=video.likedByMe?'liked':'secondary';count.textContent=video.likeCount+' Likes';
+  }catch(error){alert('Video like failed: '+error.message);}
+  finally{like.disabled=false;}
+ });
+ const toggle=document.createElement('button');toggle.className='secondary';toggle.textContent='Comments';
+ actions.append(like,count,toggle);
+ if(currentUser&&video.user_id===currentUser.id){
+  const del=document.createElement('button');del.className='secondary';del.textContent='Delete video';
+  del.addEventListener('click',async()=>{
+   if(!confirm('Delete this video?'))return;del.disabled=true;
+   try{
+    const {error}=await supabaseClient.from('videos').delete().eq('id',video.id).eq('user_id',currentUser.id);
+    if(error)throw error;
+    const marker='/dan5-videos/';const pos=video.video_url.indexOf(marker);
+    if(pos>=0){
+     const path=decodeURIComponent(video.video_url.slice(pos+marker.length).split('?')[0]);
+     const {error:removeError}=await supabaseClient.storage.from('dan5-videos').remove([path]);
+     if(removeError)console.warn('Storage cleanup:',removeError.message);
+    }
+    await loadVideos();
+   }catch(error){alert('Could not delete video: '+error.message);del.disabled=false;}
+  });
+  actions.append(del);
+ }
+ card.append(actions);
+ const area=document.createElement('div');area.className='comment-area hidden';
+ const list=document.createElement('div');list.className='comment-list';
+ const form=document.createElement('form');form.className='comment-form';
+ const input=document.createElement('input');input.className='field';input.maxLength=1000;input.placeholder='Write a comment…';input.required=true;
+ const send=document.createElement('button');send.type='submit';send.textContent='Send';form.append(input,send);
+ area.append(list,form);card.append(area);
+ let commentsLoaded=false;
+ async function refreshVideoComments(){
+  list.innerHTML='<div class="small-note">Loading comments…</div>';
+  try{
+   const {data,error}=await supabaseClient.from('video_comments').select('id,user_id,content,created_at').eq('video_id',video.id).order('created_at',{ascending:true});
+   if(error)throw error;
+   const rows=data||[];const ids=[...new Set(rows.map(row=>row.user_id))];let profiles=[];
+   if(ids.length){
+    const result=await supabaseClient.from('profiles').select('id,display_name').in('id',ids);
+    if(result.error)throw result.error;profiles=result.data||[];
+   }
+   const names={};profiles.forEach(person=>names[person.id]=person.display_name||'DAN.5 User');list.innerHTML='';
+   if(!rows.length)list.innerHTML='<div class="small-note">No comments yet.</div>';
+   rows.forEach(row=>{
+    const item=document.createElement('div');item.className='comment-item';
+    const top=document.createElement('div');top.className='comment-top';
+    const name=document.createElement('b');name.textContent=names[row.user_id]||'DAN.5 User';
+    const when=document.createElement('small');when.textContent=new Date(row.created_at).toLocaleString();
+    top.append(name,when);const body=document.createElement('p');body.textContent=row.content;item.append(top,body);
+    if(currentUser&&row.user_id===currentUser.id){
+     const remove=document.createElement('button');remove.type='button';remove.className='secondary comment-delete';remove.textContent='Delete';
+     remove.addEventListener('click',async()=>{
+      remove.disabled=true;
+      try{
+       const {error}=await supabaseClient.from('video_comments').delete().eq('id',row.id).eq('user_id',currentUser.id);
+       if(error)throw error;await refreshVideoComments();
+      }catch(error){alert('Could not delete comment: '+error.message);remove.disabled=false;}
+     });
+     item.append(remove);
+    }
+    list.append(item);
+   });
+   commentsLoaded=true;
+  }catch(error){list.textContent='Comments could not load: '+error.message;}
+ }
+ toggle.addEventListener('click',async()=>{
+  const opening=area.classList.contains('hidden');area.classList.toggle('hidden',!opening);
+  if(opening&&!commentsLoaded)await refreshVideoComments();
+ });
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();const value=input.value.trim();if(!value)return;
+  if(!currentUser){showAuth(true);setMessage('Please log in to comment.',true);return;}
+  send.disabled=true;
+  try{
+   const {error}=await supabaseClient.from('video_comments').insert({video_id:video.id,user_id:currentUser.id,content:value});
+   if(error)throw error;input.value='';await refreshVideoComments();
+  }catch(error){alert('Comment failed: '+error.message);}
+  finally{send.disabled=false;}
+ });
+ return card;
+}
+
+async function loadVideos(){
+ const feed=$('videoFeed');if(!feed)return;
+ feed.innerHTML='<div class="empty">Loading videos…</div>';
+ try{
+  requireClient();
+  const {data,error}=await supabaseClient.from('videos').select('id,user_id,video_url,caption,created_at').order('created_at',{ascending:false}).limit(100);
+  if(error)throw error;
+  const rows=data||[];
+  if(!rows.length){feed.innerHTML='<div class="empty">No videos yet. Upload the first DAN.5 Reel.</div>';return;}
+  const ids=[...new Set(rows.map(row=>row.user_id))];const videoIds=rows.map(row=>row.id);
+  const [profilesResult,likesResult]=await Promise.all([
+   supabaseClient.from('profiles').select('id,display_name').in('id',ids),
+   supabaseClient.from('video_likes').select('video_id,user_id').in('video_id',videoIds)
+  ]);
+  if(profilesResult.error)throw profilesResult.error;if(likesResult.error)throw likesResult.error;
+  const names={};(profilesResult.data||[]).forEach(person=>names[person.id]=person.display_name||'DAN.5 User');
+  const likes=likesResult.data||[];feed.innerHTML='';
+  rows.forEach(video=>{
+   video.author_name=names[video.user_id]||'DAN.5 User';
+   const own=likes.filter(row=>row.video_id===video.id);
+   video.likeCount=own.length;video.likedByMe=!!currentUser&&own.some(row=>row.user_id===currentUser.id);
+   feed.append(renderVideo(video));
+  });
+ }catch(error){
+  feed.innerHTML='';const failure=document.createElement('div');failure.className='empty';failure.textContent='Videos could not load: '+error.message;feed.append(failure);
+ }
+}
+
+/* END REELS SYSTEM */
 
 async function getFollowCounts(userId){
  const [followers,following]=await Promise.all([
   supabaseClient.from('follows').select('*',{count:'exact',head:true}).eq('following_id',userId),
   supabaseClient.from('follows').select('*',{count:'exact',head:true}).eq('follower_id',userId)
  ]);
-
  if(followers.error) throw followers.error;
  if(following.error) throw following.error;
-
  return {followers:followers.count||0,following:following.count||0};
 }
-
 async function getFollowedIds(){
- if(!currentUser) return [];
-
- const {data,error}=await supabaseClient.from('follows')
-  .select('following_id')
-  .eq('follower_id',currentUser.id);
-
- if(error) throw error;
+ if(!currentUser)return [];
+ const {data,error}=await supabaseClient.from('follows').select('following_id').eq('follower_id',currentUser.id);
+ if(error)throw error;
  return (data||[]).map(row=>row.following_id);
 }
-
 async function refreshMyProfile(){
- if(!currentUser){
-  $('myFollowers').textContent='0';
-  $('myFollowing').textContent='0';
-  return;
- }
-
+ if(!currentUser){$('myFollowers').textContent='0';$('myFollowing').textContent='0';return;}
  try{
   const counts=await getFollowCounts(currentUser.id);
-  $('myFollowers').textContent=counts.followers;
-  $('myFollowing').textContent=counts.following;
- }catch(error){
-  console.error('Could not load follow counts:',error);
- }
+  $('myFollowers').textContent=counts.followers;$('myFollowing').textContent=counts.following;
+ }catch(error){console.error('Could not load follow counts:',error);}
 }
-
 function createPersonCard(profile,followedByMe=false,showFollow=true){
- const card=document.createElement('div');
- card.className='panel person';
-
- const info=document.createElement('div');
- info.className='person-head';
-
- const avatar=document.createElement('div');
- avatar.className='avatar';
- avatar.textContent=(profile.display_name||profile.username||'U').trim().charAt(0).toUpperCase();
-
- const details=document.createElement('div');
- details.className='person-info';
-
- const name=document.createElement('b');
- name.textContent=profile.display_name||'DAN.5 User';
-
- const username=document.createElement('small');
- username.textContent=profile.username?'@'+profile.username:'DAN.5 member';
-
- details.append(name,username);
- info.append(avatar,details);
- card.append(info);
-
+ const card=document.createElement('div');card.className='panel person';
+ const info=document.createElement('div');info.className='person-head';
+ const avatar=document.createElement('div');avatar.className='avatar';avatar.textContent=(profile.display_name||profile.username||'U').trim().charAt(0).toUpperCase();
+ const details=document.createElement('div');details.className='person-info';
+ const name=document.createElement('b');name.textContent=profile.display_name||'DAN.5 User';
+ const username=document.createElement('small');username.textContent=profile.username?'@'+profile.username:'DAN.5 member';
+ details.append(name,username);info.append(avatar,details);card.append(info);
  if(showFollow&&currentUser&&profile.id!==currentUser.id){
-  const btn=document.createElement('button');
-  btn.className=followedByMe?'secondary':'';
-  btn.textContent=followedByMe?'Following':'Follow';
-
+  const btn=document.createElement('button');btn.className=followedByMe?'secondary':'';btn.textContent=followedByMe?'Following':'Follow';
   btn.addEventListener('click',async()=>{
    btn.disabled=true;
    try{
     if(followedByMe){
-     const {error}=await supabaseClient.from('follows').delete()
-      .eq('follower_id',currentUser.id)
-      .eq('following_id',profile.id);
-     if(error) throw error;
+     const {error}=await supabaseClient.from('follows').delete().eq('follower_id',currentUser.id).eq('following_id',profile.id);
+     if(error)throw error;
     }else{
-     const {error}=await supabaseClient.from('follows').insert({
-      follower_id:currentUser.id,
-      following_id:profile.id
-     });
-     if(error) throw error;
+     const {error}=await supabaseClient.from('follows').insert({follower_id:currentUser.id,following_id:profile.id});
+     if(error)throw error;
     }
-
-    await searchPeople();
-    await refreshMyProfile();
-
+    await searchPeople();await refreshMyProfile();
     if(!$('profileLists').classList.contains('hidden')){
-     const title=$('listTitle').dataset.type;
-     if(title) await showMyList(title);
+     const title=$('listTitle').dataset.type;if(title)await showMyList(title);
     }
-   }catch(error){
-    alert('Follow action failed: '+error.message);
-    btn.disabled=false;
-   }
+   }catch(error){alert('Follow action failed: '+error.message);btn.disabled=false;}
   });
-
   card.append(btn);
  }
-
  return card;
 }
 
 function updateNotificationBadge(count){
  const value=Number(count)||0;
  ['desktopNotifBadge','mobileNotifBadge'].forEach(id=>{
-  const badge=$(id);
-  if(!badge) return;
-  badge.textContent=value>99?'99+':String(value);
-  badge.classList.toggle('hidden',value===0);
+  const badge=$(id);if(!badge)return;
+  badge.textContent=value>99?'99+':String(value);badge.classList.toggle('hidden',value===0);
  });
 }
-
 async function refreshNotificationBadge(){
- if(!currentUser||!supabaseClient){
-  updateNotificationBadge(0);
-  return;
- }
+ if(!currentUser||!supabaseClient){updateNotificationBadge(0);return;}
  try{
-  const {count,error}=await supabaseClient.from('notifications')
-   .select('id',{count:'exact',head:true})
-   .eq('recipient_id',currentUser.id)
-   .eq('is_read',false);
-  if(error) throw error;
-  updateNotificationBadge(count||0);
- }catch(error){
-  console.error('Notification count:',error);
- }
+  const {count,error}=await supabaseClient.from('notifications').select('id',{count:'exact',head:true}).eq('recipient_id',currentUser.id).eq('is_read',false);
+  if(error)throw error;updateNotificationBadge(count||0);
+ }catch(error){console.error('Notification count:',error);}
 }
-
 async function markNotificationRead(notificationId){
- const {error}=await supabaseClient.from('notifications')
-  .update({is_read:true})
-  .eq('id',notificationId)
-  .eq('recipient_id',currentUser.id);
- if(error) throw error;
+ const {error}=await supabaseClient.from('notifications').update({is_read:true}).eq('id',notificationId).eq('recipient_id',currentUser.id);
+ if(error)throw error;
 }
-
 async function loadNotifications(){
- const list=$('notificationList');
- const message=$('notificationMessage');
- if(!currentUser){
-  list.innerHTML='<div class="empty">Please log in to view notifications.</div>';
-  updateNotificationBadge(0);
-  return;
- }
- list.innerHTML='<div class="empty">Loading notifications…</div>';
- message.textContent='';
+ const list=$('notificationList');const message=$('notificationMessage');
+ if(!currentUser){list.innerHTML='<div class="empty">Please log in to view notifications.</div>';updateNotificationBadge(0);return;}
+ list.innerHTML='<div class="empty">Loading notifications…</div>';message.textContent='';
  try{
-  const {data,error}=await supabaseClient.from('notifications')
-   .select('id,recipient_id,actor_id,type,post_id,is_read,created_at')
-   .eq('recipient_id',currentUser.id)
-   .order('created_at',{ascending:false})
-   .limit(100);
-  if(error) throw error;
-
-  const rows=data||[];
-  updateNotificationBadge(rows.filter(item=>!item.is_read).length);
-  list.innerHTML='';
-  if(!rows.length){
-   list.innerHTML='<div class="empty">You have no notifications yet.</div>';
-   return;
-  }
-
-  const actorIds=[...new Set(rows.map(item=>item.actor_id))];
-  const postIds=[...new Set(rows.filter(item=>item.post_id).map(item=>item.post_id))];
+  const {data,error}=await supabaseClient.from('notifications').select('id,recipient_id,actor_id,type,post_id,is_read,created_at').eq('recipient_id',currentUser.id).order('created_at',{ascending:false}).limit(100);
+  if(error)throw error;
+  const rows=data||[];updateNotificationBadge(rows.filter(item=>!item.is_read).length);list.innerHTML='';
+  if(!rows.length){list.innerHTML='<div class="empty">You have no notifications yet.</div>';return;}
+  const actorIds=[...new Set(rows.map(item=>item.actor_id))];const postIds=[...new Set(rows.filter(item=>item.post_id).map(item=>item.post_id))];
   const [profilesResult,postsResult]=await Promise.all([
    supabaseClient.from('profiles').select('id,display_name,username').in('id',actorIds),
-   postIds.length
-    ?supabaseClient.from('posts').select('id,content').in('id',postIds)
-    :Promise.resolve({data:[],error:null})
+   postIds.length?supabaseClient.from('posts').select('id,content').in('id',postIds):Promise.resolve({data:[],error:null})
   ]);
-  if(profilesResult.error) throw profilesResult.error;
-  if(postsResult.error) throw postsResult.error;
-
-  const people={};
-  (profilesResult.data||[]).forEach(person=>{
-   people[person.id]=person;
-  });
-  const posts={};
-  (postsResult.data||[]).forEach(post=>{
-   posts[post.id]=post;
-  });
-
+  if(profilesResult.error)throw profilesResult.error;if(postsResult.error)throw postsResult.error;
+  const people={};(profilesResult.data||[]).forEach(person=>people[person.id]=person);
+  const posts={};(postsResult.data||[]).forEach(post=>posts[post.id]=post);
   rows.forEach(item=>{
-   const actor=people[item.actor_id]||{};
-   const actorName=actor.display_name||actor.username||'A DAN.5 user';
-   const card=document.createElement('div');
-   card.className='notification-item'+(item.is_read?'':' unread');
-
-   const title=document.createElement('b');
-   title.textContent=item.type==='follow'
-    ?actorName+' started following you.'
-    :actorName+' liked your post.';
+   const actor=people[item.actor_id]||{};const actorName=actor.display_name||actor.username||'A DAN.5 user';
+   const card=document.createElement('div');card.className='notification-item'+(item.is_read?'':' unread');
+   const title=document.createElement('b');title.textContent=item.type==='follow'?actorName+' started following you.':actorName+' liked your post.';
    const detail=document.createElement('p');
-   if(item.type==='like'){
-    const post=posts[item.post_id];
-    detail.textContent=post?.content
-     ?'Post: '+post.content.slice(0,140)
-     :'A post of yours received a like.';
-   }else{
-    detail.textContent=actor.username?'@'+actor.username:'Follow notification';
-   }
-   const date=document.createElement('small');
-   date.textContent=new Date(item.created_at).toLocaleString();
-   const state=document.createElement('small');
-   state.textContent=item.is_read?'Read':' • New';
-   state.style.color=item.is_read?'var(--muted)':'var(--cyan)';
+   if(item.type==='like'){const post=posts[item.post_id];detail.textContent=post?.content?'Post: '+post.content.slice(0,140):'A post of yours received a like.';}
+   else detail.textContent=actor.username?'@'+actor.username:'Follow notification';
+   const date=document.createElement('small');date.textContent=new Date(item.created_at).toLocaleString();
+   const state=document.createElement('small');state.textContent=item.is_read?'Read':' • New';state.style.color=item.is_read?'var(--muted)':'var(--cyan)';
    card.append(title,detail,date,state);
-
    card.addEventListener('click',async()=>{
     try{
-     if(!item.is_read){
-      await markNotificationRead(item.id);
-      item.is_read=true;
-      card.classList.remove('unread');
-      state.textContent='Read';
-      await refreshNotificationBadge();
-     }
+     if(!item.is_read){await markNotificationRead(item.id);item.is_read=true;card.classList.remove('unread');state.textContent='Read';await refreshNotificationBadge();}
      if(item.type==='like'&&item.post_id){
       setPage('home');
       setTimeout(()=>{
        const target=$('post-'+item.post_id);
-       if(target){
-        target.scrollIntoView({behavior:'smooth',block:'center'});
-        target.style.outline='2px solid var(--cyan)';
-        setTimeout(()=>target.style.outline='',1800);
-       }else{
-        $('postMessage').textContent='That post is no longer available.';
-       }
+       if(target){target.scrollIntoView({behavior:'smooth',block:'center'});target.style.outline='2px solid var(--cyan)';setTimeout(()=>target.style.outline='',1800);}
+       else $('postMessage').textContent='That post is no longer available.';
       },250);
      }
-    }catch(error){
-     message.textContent='Could not update notification: '+error.message;
-    }
+    }catch(error){message.textContent='Could not update notification: '+error.message;}
    });
    list.append(card);
   });
  }catch(error){
-  list.innerHTML='';
-  const failure=document.createElement('div');
-  failure.className='empty';
-  failure.textContent='Notifications could not load: '+error.message;
-  list.append(failure);
+  list.innerHTML='';const failure=document.createElement('div');failure.className='empty';failure.textContent='Notifications could not load: '+error.message;list.append(failure);
   message.textContent='Check that the notifications table and policies were created successfully.';
  }
 }
-
 $('markAllRead').addEventListener('click',async()=>{
- if(!currentUser){
-  showAuth(true);
-  setMessage('Please log in first.',true);
-  return;
- }
- const button=$('markAllRead');
- button.disabled=true;
+ if(!currentUser){showAuth(true);setMessage('Please log in first.',true);return;}
+ const button=$('markAllRead');button.disabled=true;
  try{
-  const {error}=await supabaseClient.from('notifications')
-   .update({is_read:true})
-   .eq('recipient_id',currentUser.id)
-   .eq('is_read',false);
-  if(error) throw error;
-  await loadNotifications();
-  $('notificationMessage').textContent='All notifications marked as read.';
- }catch(error){
-  $('notificationMessage').textContent='Could not mark notifications as read: '+error.message;
- }finally{
-  button.disabled=false;
- }
+  const {error}=await supabaseClient.from('notifications').update({is_read:true}).eq('recipient_id',currentUser.id).eq('is_read',false);
+  if(error)throw error;await loadNotifications();$('notificationMessage').textContent='All notifications marked as read.';
+ }catch(error){$('notificationMessage').textContent='Could not mark notifications as read: '+error.message;}
+ finally{button.disabled=false;}
 });
 
 async function searchPeople(){
- const query=$('userSearch').value.trim();
- const results=$('searchResults');
- $('searchMessage').textContent='';
-
- if(!query){
-  results.innerHTML='<div class="empty">Enter a username or display name.</div>';
-  return;
- }
-
+ const query=$('userSearch').value.trim();const results=$('searchResults');$('searchMessage').textContent='';
+ if(!query){results.innerHTML='<div class="empty">Enter a username or display name.</div>';return;}
  try{
-  requireClient();
-  $('searchBtn').disabled=true;
-  $('searchBtn').textContent='Searching…';
-
+  requireClient();$('searchBtn').disabled=true;$('searchBtn').textContent='Searching…';
   const safe=query.replace(/[,%()]/g,' ').trim();
-  const {data,error}=await supabaseClient.from('profiles')
-   .select('id,username,display_name')
-   .or('username.ilike.%'+safe+'%,display_name.ilike.%'+safe+'%')
-   .limit(30);
-  if(error) throw error;
-
-  const followed=await getFollowedIds();
-  results.innerHTML='';
-
+  const {data,error}=await supabaseClient.from('profiles').select('id,username,display_name').or('username.ilike.%'+safe+'%,display_name.ilike.%'+safe+'%').limit(30);
+  if(error)throw error;
+  const followed=await getFollowedIds();results.innerHTML='';
   const people=(data||[]).filter(person=>person.id!==currentUser?.id);
-
-  if(people.length===0){
-   results.innerHTML='<div class="empty">No people found.</div>';
-   return;
-  }
-
-  people.forEach(person=>{
-   results.append(createPersonCard(person,followed.includes(person.id),true));
-  });
- }catch(error){
-  $('searchMessage').textContent='Search failed: '+error.message;
- }finally{
-  $('searchBtn').disabled=false;
-  $('searchBtn').textContent='Search';
- }
+  if(people.length===0){results.innerHTML='<div class="empty">No people found.</div>';return;}
+  people.forEach(person=>results.append(createPersonCard(person,followed.includes(person.id),true)));
+ }catch(error){$('searchMessage').textContent='Search failed: '+error.message;}
+ finally{$('searchBtn').disabled=false;$('searchBtn').textContent='Search';}
 }
-
 $('searchBtn').addEventListener('click',searchPeople);
-$('userSearch').addEventListener('keydown',event=>{
- if(event.key==='Enter') searchPeople();
-});
+$('userSearch').addEventListener('keydown',event=>{if(event.key==='Enter')searchPeople();});
 
 async function showMyList(type){
- if(!currentUser){
-  showAuth(true);
-  setMessage('Please log in first.',true);
-  return;
- }
-
- const isFollowers=type==='followers';
- $('profileLists').classList.remove('hidden');
- $('listTitle').textContent=isFollowers?'Your Followers':'You Follow';
- $('listTitle').dataset.type=type;
+ if(!currentUser){showAuth(true);setMessage('Please log in first.',true);return;}
+ const isFollowers=type==='followers';$('profileLists').classList.remove('hidden');
+ $('listTitle').textContent=isFollowers?'Your Followers':'You Follow';$('listTitle').dataset.type=type;
  $('listContent').innerHTML='<div class="empty">Loading people…</div>';
-
  try{
-  const column=isFollowers?'follower_id':'following_id';
-  const match=isFollowers?'following_id':'follower_id';
-
-  const {data,error}=await supabaseClient.from('follows')
-   .select('follower_id,following_id')
-   .eq(match,currentUser.id);
-  if(error) throw error;
-
+  const column=isFollowers?'follower_id':'following_id';const match=isFollowers?'following_id':'follower_id';
+  const {data,error}=await supabaseClient.from('follows').select('follower_id,following_id').eq(match,currentUser.id);
+  if(error)throw error;
   const ids=(data||[]).map(row=>row[column]);
-
-  if(ids.length===0){
-   $('listContent').innerHTML='<div class="empty">No people here yet.</div>';
-   return;
-  }
-
-  const {data:profiles,error:profileError}=await supabaseClient.from('profiles')
-   .select('id,username,display_name')
-   .in('id',ids);
-  if(profileError) throw profileError;
-
-  const followed=await getFollowedIds();
-  $('listContent').innerHTML='';
-
-  (profiles||[]).forEach(person=>{
-   $('listContent').append(createPersonCard(person,followed.includes(person.id),true));
-  });
+  if(ids.length===0){$('listContent').innerHTML='<div class="empty">No people here yet.</div>';return;}
+  const {data:profiles,error:profileError}=await supabaseClient.from('profiles').select('id,username,display_name').in('id',ids);
+  if(profileError)throw profileError;
+  const followed=await getFollowedIds();$('listContent').innerHTML='';
+  (profiles||[]).forEach(person=>$('listContent').append(createPersonCard(person,followed.includes(person.id),true)));
  }catch(error){
-  $('listContent').innerHTML='';
-  const message=document.createElement('div');
-  message.className='empty';
-  message.textContent='Could not load list: '+error.message;
-  $('listContent').append(message);
+  $('listContent').innerHTML='';const message=document.createElement('div');message.className='empty';message.textContent='Could not load list: '+error.message;$('listContent').append(message);
  }
 }
-
 $('myFollowersBtn').addEventListener('click',()=>showMyList('followers'));
 $('myFollowingBtn').addEventListener('click',()=>showMyList('following'));
-$('closeLists').addEventListener('click',()=>{
- $('profileLists').classList.add('hidden');
-});
+$('closeLists').addEventListener('click',()=>$('profileLists').classList.add('hidden'));
 
 async function initialize(){
  updateAuthUI();
-
  if(!window.supabase||!window.supabase.createClient){
   $('authStatus').textContent='Library error';
   $('feed').innerHTML='<div class="panel empty">Supabase library did not load. Check your internet connection and refresh.</div>';
   return;
  }
-
  try{
   supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
-
   supabaseClient.auth.onAuthStateChange((_event,session)=>{
-   currentUser=session?.user||null;
-   if(!currentUser) currentProfile=null;
-   updateAuthUI();
-
+   currentUser=session?.user||null;if(!currentUser)currentProfile=null;updateAuthUI();
    if(currentUser){
     setTimeout(async()=>{
-     try{
-      await ensureProfile(currentUser);
-      await refreshMyProfile();
-     }catch(error){
-      console.error('Session profile:',error);
-     }
-     await loadPosts();
-     await refreshNotificationBadge();
+     try{await ensureProfile(currentUser);await refreshMyProfile();}
+     catch(error){console.error('Session profile:',error);}
+     await loadPosts();await refreshNotificationBadge();
+     if(!$('videosPage').classList.contains('hidden'))await loadVideos();
     },0);
    }else{
-    refreshMyProfile();
-    updateNotificationBadge(0);
-    loadPosts();
+    refreshMyProfile();updateNotificationBadge(0);loadPosts();
+    if(!$('videosPage').classList.contains('hidden'))loadVideos();
    }
   });
-
   await restoreSession();
  }catch(error){
-  console.error('DAN.5 initialization:',error);
-  $('authStatus').textContent='Connection error';
+  console.error('DAN.5 initialization:',error);$('authStatus').textContent='Connection error';
   $('feed').innerHTML='<div class="panel empty">DAN.5 could not start: '+error.message+'</div>';
  }
 }
-
 initialize();
 </script>
 </body>
