@@ -30,6 +30,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .nav{display:grid;gap:8px;margin-top:14px}
 .nav button{background:transparent;color:var(--muted);text-align:left;border:1px solid transparent}
 .nav button.active,.nav button:hover{background:#153653;color:var(--text);border-color:#285577}
+.profile-tab.active{background:#153653;color:var(--text);border-color:#285577}
 .hero{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px}
 .hero h1{font-size:clamp(24px,4vw,38px);margin:0 0 6px}
 .hero p{margin:0;color:var(--muted)}
@@ -40,7 +41,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .field:focus{border-color:var(--cyan)}
 .post,.person{margin-top:14px}
 .post-head,.person-head{display:flex;align-items:center;gap:10px}
-.avatar{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#1c4770;color:var(--cyan);font-weight:800;flex-shrink:0}
+.profile-photo{width:58px;height:58px;border-radius:50%;object-fit:cover;border:2px solid var(--cyan);flex-shrink:0}.avatar{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#1c4770;color:var(--cyan);font-weight:800;flex-shrink:0}
 .post p{line-height:1.55;overflow-wrap:anywhere}
 .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .actions button{background:#173653;color:var(--text);border:1px solid #285577}
@@ -203,6 +204,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
    <h3 id="profileName">Guest</h3>
    <p class="muted profileline" id="profileEmail">Sign in to view your account details.</p>
    <p class="muted" id="profileUsername"></p>
+   <p id="profileBio" class="profileline"></p>
   </div>
  </div>
  <div class="actions" style="margin:14px 0">
@@ -214,7 +216,12 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <input class="field" id="editDisplayName" maxlength="40" placeholder="Your display name">
   <label for="editUsername">Username</label>
   <input class="field" id="editUsername" maxlength="20" placeholder="username" autocomplete="off">
-  <p class="small-note">Username: 3–20 characters; letters, numbers and underscore only.</p>
+  <label for="editBio">Bio</label>
+  <textarea class="field" id="editBio" maxlength="160" rows="3" placeholder="Write a short bio (max 160 characters)"></textarea>
+  <label for="editProfilePhoto">Profile picture</label>
+  <input class="field" id="editProfilePhoto" type="file" accept="image/*">
+  <img id="editProfilePhotoPreview" class="image-preview" alt="Profile picture preview">
+  <p class="small-note">Profile picture: JPG, PNG or WebP, maximum 5 MB. Username: 3–20 characters; letters, numbers and underscore only.</p>
   <div class="actions">
    <button id="saveProfileBtn" type="button">Save Changes</button>
    <button class="secondary" id="cancelEditProfileBtn" type="button">Cancel</button>
@@ -224,6 +231,13 @@ button:disabled{opacity:.5;cursor:not-allowed}
  <div class="stats">
   <button class="statbtn" id="myFollowersBtn">Followers: <b id="myFollowers">0</b></button>
   <button class="statbtn" id="myFollowingBtn">Following: <b id="myFollowing">0</b></button>
+ </div>
+ <div class="profile-content" style="margin-top:18px">
+  <div class="actions" style="margin-bottom:12px">
+   <button class="secondary profile-tab active" id="profilePostsTab" type="button">Posts</button>
+   <button class="secondary profile-tab" id="profileVideosTab" type="button">Videos</button>
+  </div>
+  <div id="profileContent"><div class="empty">Your posts and videos will appear here.</div></div>
  </div>
  <div id="profileLists" class="hidden">
   <div class="section-title"><h3 id="listTitle">People</h3><button class="secondary" id="closeLists">Close</button></div>
@@ -275,6 +289,9 @@ const $ = id => document.getElementById(id);
 let supabaseClient = null;
 let currentUser = null;
 let currentProfile = null;
+let viewedProfileId = null;
+let viewedProfileData = null;
+let activeProfileTab = 'posts';
 let signupMode = false;
 
 function showAuth(show=true){
@@ -317,7 +334,7 @@ $('chooseCreateVideo').addEventListener('click',()=>{
 document.querySelectorAll('[data-page]').forEach(btn=>{
   btn.classList.toggle('active',btn.dataset.page===page);
  });
- if(page==='profile'&&currentUser) refreshMyProfile();
+ if(page==='profile'&&currentUser) openUserProfile(currentUser.id);
  if(page==='notifications') loadNotifications();
  if(page==='videos') loadVideos();
 }
@@ -364,7 +381,16 @@ function updateAuthUI(){
  if(signedIn) addVerifiedBadge($('profileName'),!!currentProfile?.is_verified);
  $('profileEmail').textContent=signedIn?currentUser.email:'Sign in to view your account details.';
  $('profileUsername').textContent=signedIn?(currentProfile?.username?'@'+currentProfile.username:''):'';
- $('profileAvatar').textContent=(signedIn?display:'D').trim().charAt(0).toUpperCase();
+ const avatar=$('profileAvatar');
+ if(currentProfile?.avatar_url){
+  avatar.innerHTML='';
+  const photo=document.createElement('img');photo.src=currentProfile.avatar_url;photo.alt='Profile picture';photo.className='profile-photo';
+  avatar.replaceWith(photo);photo.id='profileAvatar';
+ }else{
+  if(avatar.tagName==='IMG'){const fallback=document.createElement('div');fallback.id='profileAvatar';fallback.className='avatar';fallback.style.cssText='width:58px;height:58px';avatar.replaceWith(fallback);}
+  $('profileAvatar').textContent=(signedIn?display:'D').trim().charAt(0).toUpperCase();
+ }
+ $('profileBio').textContent=currentProfile?.bio||'';
  $('accountUsername').textContent=signedIn?(currentProfile?.username?'@'+currentProfile.username:(currentUser.email?.split('@')[0]||'User')):'—';
  if(!signedIn) updateNotificationBadge(0);
  $('profileHint').textContent=signedIn?'Your DAN.5 account and follow counts.':'Sign in to access your account and follow other creators.';
@@ -376,7 +402,7 @@ function makeUsername(user){
 }
 async function ensureProfile(user){
  if(!user) return null;
- const {data,error}=await supabaseClient.from('profiles').select('id,username,display_name,is_verified').eq('id',user.id).maybeSingle();
+ const {data,error}=await supabaseClient.from('profiles').select('id,username,display_name,is_verified,bio,avatar_url').eq('id',user.id).maybeSingle();
  if(error) throw error;
  if(data){
   currentProfile=data;
@@ -384,7 +410,7 @@ async function ensureProfile(user){
   return data;
  }
  const profile={id:user.id,username:makeUsername(user),display_name:user.user_metadata?.display_name||user.email?.split('@')[0]||'DAN.5 User'};
- const {data:created,error:createError}=await supabaseClient.from('profiles').insert(profile).select('id,username,display_name,is_verified').single();
+ const {data:created,error:createError}=await supabaseClient.from('profiles').insert(profile).select('id,username,display_name,is_verified,bio,avatar_url').single();
  if(createError) throw createError;
  currentProfile=created;
  updateAuthUI();
@@ -442,6 +468,9 @@ $('editProfileBtn').addEventListener('click',()=>{
  if(!currentUser){alert('Please sign in first.');return;}
  $('editDisplayName').value=currentProfile?.display_name||'';
  $('editUsername').value=currentProfile?.username||'';
+ $('editBio').value=currentProfile?.bio||'';
+ $('editProfilePhoto').value='';
+ $('editProfilePhotoPreview').style.display='none';
  $('editProfileMessage').textContent='';
  $('editProfilePanel').classList.remove('hidden');
 });
@@ -449,17 +478,27 @@ $('cancelEditProfileBtn').addEventListener('click',()=>{
  $('editProfilePanel').classList.add('hidden');
 });
 $('saveProfileBtn').addEventListener('click',saveProfileChanges);
+$('editProfilePhoto').addEventListener('change',()=>{
+ const file=$('editProfilePhoto').files?.[0];const preview=$('editProfilePhotoPreview');
+ if(!file){preview.style.display='none';return;}
+ if(!file.type.startsWith('image/')||file.size>5*1024*1024){$('editProfileMessage').textContent='Choose an image file up to 5 MB.';$('editProfilePhoto').value='';preview.style.display='none';return;}
+ preview.src=URL.createObjectURL(file);preview.style.display='block';
+});
 
 async function saveProfileChanges(){
  if(!currentUser){alert('Please sign in first.');return;}
  const displayName=$('editDisplayName').value.trim();
  const username=$('editUsername').value.trim().toLowerCase();
+ const bio=$('editBio').value.trim();
+ const photoFile=$('editProfilePhoto').files?.[0]||null;
  const message=$('editProfileMessage');
  const saveBtn=$('saveProfileBtn');
  if(displayName.length<2||displayName.length>40){
   message.textContent='Display name must be 2–40 characters.';
   return;
  }
+ if(bio.length>160){message.textContent='Bio must be 160 characters or less.';return;}
+ if(photoFile&&(!photoFile.type.startsWith('image/')||photoFile.size>5*1024*1024)){message.textContent='Choose an image file up to 5 MB.';return;}
  if(!/^[a-z0-9_]{3,20}$/.test(username)){
   message.textContent='Username must be 3–20 characters using letters, numbers or underscore.';
   return;
@@ -476,15 +515,25 @@ async function saveProfileChanges(){
    message.textContent='This username is already taken. Choose another one.';
    return;
   }
+  let avatarUrl=currentProfile?.avatar_url||null;
+  if(photoFile){
+   const ext=(photoFile.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
+   const path=currentUser.id+'/avatar-'+Date.now()+'.'+ext;
+   const {error:uploadError}=await supabaseClient.storage.from('profile-photos').upload(path,photoFile,{upsert:true,contentType:photoFile.type});
+   if(uploadError) throw uploadError;
+   const {data:publicData}=supabaseClient.storage.from('profile-photos').getPublicUrl(path);
+   avatarUrl=publicData.publicUrl;
+  }
   const {data,error}=await supabaseClient.from('profiles')
-   .update({display_name:displayName,username:username})
+   .update({display_name:displayName,username:username,bio:bio,avatar_url:avatarUrl})
    .eq('id',currentUser.id)
-   .select('id,username,display_name,is_verified')
+   .select('id,username,display_name,is_verified,bio,avatar_url')
    .single();
   if(error) throw error;
   currentProfile=data;
   updateAuthUI();
   $('editProfilePanel').classList.add('hidden');
+  if(viewedProfileId===currentUser.id) await openUserProfile(currentUser.id);
   alert('Profile updated successfully.');
  }catch(error){
   console.error('Profile update:',error);
@@ -502,6 +551,7 @@ $('logoutBtn').addEventListener('click',async()=>{
   if(error) throw error;
   currentUser=null;
   currentProfile=null;
+  viewedProfileId=null;viewedProfileData=null;
   updateAuthUI();
   showAuth(false);
   $('myFollowers').textContent='0';
@@ -552,6 +602,12 @@ function renderPost(post){
  const name=document.createElement('b');
  name.textContent=post.author_name||'DAN.5 User';
  addVerifiedBadge(name,!!post.author_verified);
+ name.style.cursor='pointer';
+ name.title='Open profile';
+ name.addEventListener('click',()=>openUserProfile(post.user_id));
+ avatar.style.cursor='pointer';
+ avatar.title='Open profile';
+ avatar.addEventListener('click',()=>openUserProfile(post.user_id));
 
  const time=document.createElement('div');
  time.className='muted';
@@ -1139,6 +1195,8 @@ function renderVideo(video){
  const identity=document.createElement('div');
  const author=document.createElement('b');author.textContent=video.author_name||'DAN.5 User';
  addVerifiedBadge(author,!!video.author_verified);
+ author.style.cursor='pointer';author.title='Open profile';author.addEventListener('click',()=>openUserProfile(video.user_id));
+ avatar.style.cursor='pointer';avatar.title='Open profile';avatar.addEventListener('click',()=>openUserProfile(video.user_id));
  const date=document.createElement('div');date.className='muted';date.style.fontSize='12px';date.textContent=new Date(video.created_at).toLocaleString();
  identity.append(author,date);head.append(avatar,identity);card.append(head);
  const caption=document.createElement('p');caption.className='video-caption';caption.textContent=video.caption||'';card.append(caption);
@@ -1234,6 +1292,135 @@ async function getFollowedIds(){
  return (data||[]).map(row=>row.following_id);
 }
 
+function setProfileAvatar(profile){
+ const current=$('profileAvatar');
+ const display=profile?.display_name||profile?.username||'D';
+ if(profile?.avatar_url){
+  const photo=document.createElement('img');photo.id='profileAvatar';photo.className='profile-photo';photo.alt='Profile picture';photo.src=profile.avatar_url;
+  current.replaceWith(photo);
+ }else{
+  const fallback=document.createElement('div');fallback.id='profileAvatar';fallback.className='avatar';fallback.style.cssText='width:58px;height:58px';fallback.textContent=display.trim().charAt(0).toUpperCase();
+  current.replaceWith(fallback);
+ }
+}
+
+async function openUserProfile(userId){
+ if(!userId){return;}
+ viewedProfileId=userId;
+ activeProfileTab='posts';
+ $('profilePostsTab').classList.add('active');
+ $('profileVideosTab').classList.remove('active');
+ $('profileContent').innerHTML='<div class="empty">Loading profile…</div>';
+ $('profileLists').classList.add('hidden');
+ $('profileHint').textContent='';
+ setPageWithoutProfileReload();
+ try{
+  requireClient();
+  const {data:profile,error}=await supabaseClient.from('profiles')
+   .select('id,username,display_name,is_verified,bio,avatar_url')
+   .eq('id',userId).maybeSingle();
+  if(error)throw error;
+  if(!profile){$('profileContent').innerHTML='<div class="empty">This profile could not be found.</div>';return;}
+  viewedProfileData=profile;
+  $('profileName').textContent=profile.display_name||'DAN.5 User';
+  addVerifiedBadge($('profileName'),!!profile.is_verified);
+  $('profileEmail').textContent=profile.username?'@'+profile.username:'DAN.5 member';
+  $('profileUsername').textContent='';
+  $('profileBio').textContent=profile.bio||'';
+  setProfileAvatar(profile);
+  const own=!!currentUser&&currentUser.id===userId;
+  $('editProfileBtn').classList.toggle('hidden',!own);
+  $('profileHint').textContent=own?'Your profile and your content.':'Public profile and public content.';
+  const counts=await getFollowCounts(userId);
+  $('myFollowers').textContent=counts.followers;
+  $('myFollowing').textContent=counts.following;
+  $('myFollowersBtn').onclick=()=>showUserList('followers',userId);
+  $('myFollowingBtn').onclick=()=>showUserList('following',userId);
+  await loadUserProfileContent('posts');
+ }catch(error){
+  $('profileContent').innerHTML='';
+  const failure=document.createElement('div');failure.className='empty';failure.textContent='Profile could not load: '+error.message;$('profileContent').append(failure);
+ }
+}
+
+function setPageWithoutProfileReload(){
+ ['home','explore','videos','notifications','profile'].forEach(name=>$(name+'Page').classList.toggle('hidden',name!=='profile'));
+ document.querySelectorAll('[data-page]').forEach(btn=>btn.classList.toggle('active',btn.dataset.page==='profile'));
+}
+
+async function fetchAllRows(table,selectFields,userId){
+ const collected=[];let from=0;const pageSize=500;
+ while(true){
+  const {data,error}=await supabaseClient.from(table).select(selectFields).eq('user_id',userId).order('created_at',{ascending:false}).range(from,from+pageSize-1);
+  if(error)throw error;
+  const batch=data||[];collected.push(...batch);
+  if(batch.length<pageSize)break;
+  from+=pageSize;
+ }
+ return collected;
+}
+
+async function fetchLikesInBatches(table,idColumn,ids){
+ const all=[];const batchSize=400;
+ for(let i=0;i<ids.length;i+=batchSize){
+  const batchIds=ids.slice(i,i+batchSize);
+  const {data,error}=await supabaseClient.from(table).select(idColumn+',user_id').in(idColumn,batchIds);
+  if(error)throw error;
+  all.push(...(data||[]));
+ }
+ return all;
+}
+
+async function loadUserProfileContent(type){
+ if(!viewedProfileId)return;
+ activeProfileTab=type;
+ $('profilePostsTab').classList.toggle('active',type==='posts');
+ $('profileVideosTab').classList.toggle('active',type==='videos');
+ const target=$('profileContent');target.innerHTML='<div class="empty">Loading '+(type==='posts'?'posts':'videos')+'…</div>';
+ try{
+  if(type==='posts'){
+   const rows=await fetchAllRows('posts','id,user_id,content,image_url,created_at',viewedProfileId);
+   if(!rows.length){target.innerHTML='<div class="empty">No posts yet.</div>';return;}
+   const ids=rows.map(row=>row.id);
+   const likes=await fetchLikesInBatches('likes','post_id',ids);
+   target.innerHTML='';
+   rows.forEach(post=>{post.author_name=viewedProfileData?.display_name||'DAN.5 User';post.author_verified=!!viewedProfileData?.is_verified;const own=likes.filter(row=>row.post_id===post.id);post.likeCount=own.length;post.likedByMe=!!currentUser&&own.some(row=>row.user_id===currentUser.id);target.append(renderPost(post));});
+  }else{
+   const rows=await fetchAllRows('videos','id,user_id,video_url,caption,created_at',viewedProfileId);
+   if(!rows.length){target.innerHTML='<div class="empty">No videos yet.</div>';return;}
+   const ids=rows.map(row=>row.id);
+   const likes=await fetchLikesInBatches('video_likes','video_id',ids);
+   target.innerHTML='';
+   rows.forEach(video=>{video.author_name=viewedProfileData?.display_name||'DAN.5 User';video.author_verified=!!viewedProfileData?.is_verified;const own=likes.filter(row=>row.video_id===video.id);video.likeCount=own.length;video.likedByMe=!!currentUser&&own.some(row=>row.user_id===currentUser.id);target.append(renderVideo(video));});
+  }
+ }catch(error){
+  target.innerHTML='';const failure=document.createElement('div');failure.className='empty';failure.textContent=(type==='posts'?'Posts':'Videos')+' could not load: '+error.message;target.append(failure);
+ }
+}
+
+async function showUserList(type,userId){
+ const isFollowers=type==='followers';
+ $('profileLists').classList.remove('hidden');
+ $('listTitle').textContent=isFollowers?'Followers':'Following';
+ $('listTitle').dataset.type=type;
+ $('listContent').innerHTML='<div class="empty">Loading people…</div>';
+ try{
+  const column=isFollowers?'follower_id':'following_id';
+  const match=isFollowers?'following_id':'follower_id';
+  const {data,error}=await supabaseClient.from('follows').select('follower_id,following_id').eq(match,userId);
+  if(error)throw error;
+  const ids=(data||[]).map(row=>row[column]);
+  if(!ids.length){$('listContent').innerHTML='<div class="empty">No people here yet.</div>';return;}
+  const {data:profiles,error:profileError}=await supabaseClient.from('profiles').select('id,username,display_name,is_verified,bio,avatar_url').in('id',ids);
+  if(profileError)throw profileError;
+  const followed=await getFollowedIds();$('listContent').innerHTML='';
+  (profiles||[]).forEach(person=>$('listContent').append(createPersonCard(person,followed.includes(person.id),true)));
+ }catch(error){$('listContent').textContent='Could not load list: '+error.message;}
+}
+
+$('profilePostsTab').addEventListener('click',()=>loadUserProfileContent('posts'));
+$('profileVideosTab').addEventListener('click',()=>loadUserProfileContent('videos'));
+
 async function refreshMyProfile(){
  if(!currentUser){
   $('myFollowers').textContent='0';
@@ -1274,6 +1461,9 @@ function createPersonCard(profile,followedByMe=false,showFollow=true){
  details.append(name,username);
  info.append(avatar,details);
  card.append(info);
+ info.style.cursor='pointer';
+ info.title='Open profile';
+ info.addEventListener('click',()=>openUserProfile(profile.id));
 
  if(showFollow&&currentUser&&profile.id!==currentUser.id){
   const btn=document.createElement('button');
