@@ -41,7 +41,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .field:focus{border-color:var(--cyan)}
 .post,.person{margin-top:14px}
 .post-head,.person-head{display:flex;align-items:center;gap:10px}
-.profile-photo{width:58px;height:58px;border-radius:50%;object-fit:cover;border:2px solid var(--cyan);flex-shrink:0}.avatar{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#1c4770;color:var(--cyan);font-weight:800;flex-shrink:0}
+.profile-photo{width:58px;height:58px;border-radius:50%;object-fit:cover;border:2px solid var(--cyan);flex-shrink:0}.edit-photo-row{display:flex;align-items:center;gap:12px;margin:8px 0 12px;flex-wrap:wrap}.edit-photo-preview{width:76px;height:76px;border-radius:50%;object-fit:cover;border:2px solid var(--cyan);background:#102944}.crop-box{width:min(100%,280px);aspect-ratio:1/1;overflow:hidden;border-radius:16px;border:2px solid var(--cyan);background:#07182b;position:relative;margin:10px 0}.crop-box img{width:100%;height:100%;object-fit:cover;transform-origin:center}.crop-controls{display:grid;gap:8px;max-width:360px}.crop-controls label{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--muted)}.crop-controls input{width:100%}.avatar{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#1c4770;color:var(--cyan);font-weight:800;flex-shrink:0}
 .post p{line-height:1.55;overflow-wrap:anywhere}
 .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .actions button{background:#173653;color:var(--text);border:1px solid #285577}
@@ -218,9 +218,28 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <input class="field" id="editUsername" maxlength="20" placeholder="username" autocomplete="off">
   <label for="editBio">Bio</label>
   <textarea class="field" id="editBio" maxlength="160" rows="3" placeholder="Write a short bio (max 160 characters)"></textarea>
-  <label for="editProfilePhoto">Profile picture</label>
-  <input class="field" id="editProfilePhoto" type="file" accept="image/*">
-  <img id="editProfilePhotoPreview" class="image-preview" alt="Profile picture preview">
+  <label>Profile picture</label>
+  <div class="edit-photo-row">
+   <div id="editPhotoCurrent" class="avatar edit-photo-preview">D</div>
+   <button class="secondary" id="chooseProfilePhotoBtn" type="button">Add / Change Photo</button>
+   <input id="editProfilePhoto" type="file" accept="image/*" hidden>
+  </div>
+  <div id="profileCropPanel" class="hidden">
+   <p class="small-note">Crop your photo into a square. Adjust zoom and position, then apply crop.</p>
+   <div class="crop-box"><img id="profileCropImage" alt="Crop preview"></div>
+   <div class="crop-controls">
+    <label for="cropZoom">Zoom <span id="cropZoomValue">1.0×</span></label>
+    <input id="cropZoom" type="range" min="1" max="3" step="0.05" value="1">
+    <label for="cropX">Horizontal position</label>
+    <input id="cropX" type="range" min="-100" max="100" value="0">
+    <label for="cropY">Vertical position</label>
+    <input id="cropY" type="range" min="-100" max="100" value="0">
+   </div>
+   <div class="actions" style="margin-top:10px">
+    <button id="applyProfileCropBtn" type="button">Apply Crop</button>
+    <button class="secondary" id="cancelProfileCropBtn" type="button">Cancel</button>
+   </div>
+  </div>
   <p class="small-note">Profile picture: JPG, PNG or WebP, maximum 5 MB. Username: 3–20 characters; letters, numbers and underscore only.</p>
   <div class="actions">
    <button id="saveProfileBtn" type="button">Save Changes</button>
@@ -464,13 +483,68 @@ $('authForm').addEventListener('submit',async event=>{
  }
 });
 
+let selectedProfilePhotoFile=null;
+let croppedProfilePhotoFile=null;
+let profileCropObjectUrl=null;
+let profileCropImageElement=null;
+
+function updateCropPreview(){
+ const img=$('profileCropImage');
+ const zoom=Number($('cropZoom').value);
+ const x=Number($('cropX').value);
+ const y=Number($('cropY').value);
+ $('cropZoomValue').textContent=zoom.toFixed(1)+'×';
+ img.style.transform=`scale(${zoom}) translate(${x/2}%, ${y/2}%)`;
+}
+function closeCropPanel(){
+ $('profileCropPanel').classList.add('hidden');
+ if(profileCropObjectUrl){URL.revokeObjectURL(profileCropObjectUrl);profileCropObjectUrl=null;}
+ profileCropImageElement=null;
+}
+$('chooseProfilePhotoBtn').addEventListener('click',()=> $('editProfilePhoto').click());
+$('cropZoom').addEventListener('input',updateCropPreview);
+$('cropX').addEventListener('input',updateCropPreview);
+$('cropY').addEventListener('input',updateCropPreview);
+$('cancelProfileCropBtn').addEventListener('click',()=>{
+ selectedProfilePhotoFile=null;
+ $('editProfilePhoto').value='';
+ closeCropPanel();
+});
+$('applyProfileCropBtn').addEventListener('click',()=>{
+ if(!profileCropImageElement) return;
+ const img=profileCropImageElement;
+ const w=img.naturalWidth,h=img.naturalHeight;
+ const base=Math.min(w,h);
+ const zoom=Number($('cropZoom').value);
+ const side=base/zoom;
+ const maxX=Math.max(0,w-side),maxY=Math.max(0,h-side);
+ const cx=(w-side)/2 + (Number($('cropX').value)/100)*(maxX/2);
+ const cy=(h-side)/2 + (Number($('cropY').value)/100)*(maxY/2);
+ const sx=Math.max(0,Math.min(w-side,cx));
+ const sy=Math.max(0,Math.min(h-side,cy));
+ const canvas=document.createElement('canvas');canvas.width=512;canvas.height=512;
+ const ctx=canvas.getContext('2d');ctx.drawImage(img,sx,sy,side,side,0,0,512,512);
+ canvas.toBlob(blob=>{
+  if(!blob){$('editProfileMessage').textContent='Could not crop this image. Try another photo.';return;}
+  croppedProfilePhotoFile=new File([blob],'profile-cropped.jpg',{type:'image/jpeg'});
+  selectedProfilePhotoFile=croppedProfilePhotoFile;
+  const preview=$('editPhotoCurrent');
+  preview.className='edit-photo-preview';preview.innerHTML='';
+  const out=document.createElement('img');out.src=URL.createObjectURL(blob);out.alt='Cropped profile picture';out.className='edit-photo-preview';preview.replaceWith(out);out.id='editPhotoCurrent';
+  closeCropPanel();
+  $('editProfileMessage').textContent='Crop applied. Save Changes to upload it.';
+ },'image/jpeg',0.9);
+});
+
 $('editProfileBtn').addEventListener('click',()=>{
  if(!currentUser){alert('Please sign in first.');return;}
  $('editDisplayName').value=currentProfile?.display_name||'';
  $('editUsername').value=currentProfile?.username||'';
  $('editBio').value=currentProfile?.bio||'';
  $('editProfilePhoto').value='';
- $('editProfilePhotoPreview').style.display='none';
+ selectedProfilePhotoFile=null;croppedProfilePhotoFile=null;closeCropPanel();
+ const currentPhoto=$('editPhotoCurrent');
+ if(currentPhoto){if(currentProfile?.avatar_url){currentPhoto.outerHTML=`<img id="editPhotoCurrent" class="edit-photo-preview" alt="Current profile picture" src="${currentProfile.avatar_url}">`;}else{currentPhoto.outerHTML=`<div id="editPhotoCurrent" class="avatar edit-photo-preview">${(currentProfile?.display_name||'D').trim().charAt(0).toUpperCase()}</div>`;}}
  $('editProfileMessage').textContent='';
  $('editProfilePanel').classList.remove('hidden');
 });
@@ -479,10 +553,15 @@ $('cancelEditProfileBtn').addEventListener('click',()=>{
 });
 $('saveProfileBtn').addEventListener('click',saveProfileChanges);
 $('editProfilePhoto').addEventListener('change',()=>{
- const file=$('editProfilePhoto').files?.[0];const preview=$('editProfilePhotoPreview');
- if(!file){preview.style.display='none';return;}
- if(!file.type.startsWith('image/')||file.size>5*1024*1024){$('editProfileMessage').textContent='Choose an image file up to 5 MB.';$('editProfilePhoto').value='';preview.style.display='none';return;}
- preview.src=URL.createObjectURL(file);preview.style.display='block';
+ const file=$('editProfilePhoto').files?.[0];
+ if(!file)return;
+ if(!file.type.startsWith('image/')||file.size>5*1024*1024){$('editProfileMessage').textContent='Choose an image file up to 5 MB.';$('editProfilePhoto').value='';return;}
+ selectedProfilePhotoFile=file;croppedProfilePhotoFile=null;
+ if(profileCropObjectUrl)URL.revokeObjectURL(profileCropObjectUrl);
+ profileCropObjectUrl=URL.createObjectURL(file);
+ const img=$('profileCropImage');img.onload=()=>{profileCropImageElement=img;$('cropZoom').value='1';$('cropX').value='0';$('cropY').value='0';updateCropPreview();$('profileCropPanel').classList.remove('hidden');};
+ img.onerror=()=>{$('editProfileMessage').textContent='Could not open this image. Try another file.';};
+ img.src=profileCropObjectUrl;
 });
 
 async function saveProfileChanges(){
@@ -490,7 +569,7 @@ async function saveProfileChanges(){
  const displayName=$('editDisplayName').value.trim();
  const username=$('editUsername').value.trim().toLowerCase();
  const bio=$('editBio').value.trim();
- const photoFile=$('editProfilePhoto').files?.[0]||null;
+ const photoFile=selectedProfilePhotoFile||null;
  const message=$('editProfileMessage');
  const saveBtn=$('saveProfileBtn');
  if(displayName.length<2||displayName.length>40){
@@ -498,6 +577,7 @@ async function saveProfileChanges(){
   return;
  }
  if(bio.length>160){message.textContent='Bio must be 160 characters or less.';return;}
+ if(photoFile&&!croppedProfilePhotoFile){message.textContent='Please apply the crop before saving your profile photo.';return;}
  if(photoFile&&(!photoFile.type.startsWith('image/')||photoFile.size>5*1024*1024)){message.textContent='Choose an image file up to 5 MB.';return;}
  if(!/^[a-z0-9_]{3,20}$/.test(username)){
   message.textContent='Username must be 3–20 characters using letters, numbers or underscore.';
