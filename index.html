@@ -494,7 +494,7 @@ function updateCropPreview(){
  const x=Number($('cropX').value);
  const y=Number($('cropY').value);
  $('cropZoomValue').textContent=zoom.toFixed(1)+'×';
- img.style.transform=`scale(${zoom}) translate(${x/2}%, ${y/2}%)`;
+ img.style.transform=`translate(${x/2}%, ${y/2}%) scale(${zoom})`;
 }
 function closeCropPanel(){
  $('profileCropPanel').classList.add('hidden');
@@ -597,11 +597,12 @@ async function saveProfileChanges(){
   }
   let avatarUrl=currentProfile?.avatar_url||null;
   if(photoFile){
-   const ext=(photoFile.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
-   const path=currentUser.id+'/avatar-'+Date.now()+'.'+ext;
-   const {error:uploadError}=await supabaseClient.storage.from('profile-photos').upload(path,photoFile,{upsert:true,contentType:photoFile.type});
-   if(uploadError) throw uploadError;
+   // Always upload the cropped JPEG, using a new per-user path.
+   const path=currentUser.id+'/avatar-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.jpg';
+   const {error:uploadError}=await supabaseClient.storage.from('profile-photos').upload(path,photoFile,{upsert:false,contentType:'image/jpeg',cacheControl:'3600'});
+   if(uploadError) throw new Error('Profile photo upload failed: '+uploadError.message+' (Check profile-photos INSERT policy and user-id folder rule.)');
    const {data:publicData}=supabaseClient.storage.from('profile-photos').getPublicUrl(path);
+   if(!publicData?.publicUrl) throw new Error('Photo uploaded, but its public URL could not be created. Check that profile-photos bucket is public.');
    avatarUrl=publicData.publicUrl;
   }
   const {data,error}=await supabaseClient.from('profiles')
@@ -609,7 +610,7 @@ async function saveProfileChanges(){
    .eq('id',currentUser.id)
    .select('id,username,display_name,is_verified,bio,avatar_url')
    .single();
-  if(error) throw error;
+  if(error) throw new Error('Profile details save failed: '+error.message+' (Check profiles UPDATE policy; it must allow auth.uid() = id.)');
   currentProfile=data;
   updateAuthUI();
   $('editProfilePanel').classList.add('hidden');
