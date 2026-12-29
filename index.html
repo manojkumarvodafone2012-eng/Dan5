@@ -205,6 +205,22 @@ button:disabled{opacity:.5;cursor:not-allowed}
    <p class="muted" id="profileUsername"></p>
   </div>
  </div>
+ <div class="actions" style="margin:14px 0">
+  <button class="secondary" id="editProfileBtn" type="button">Edit Profile</button>
+ </div>
+ <div class="panel hidden" id="editProfilePanel" style="margin:12px 0">
+  <h3>Edit your profile</h3>
+  <label for="editDisplayName">Display name</label>
+  <input class="field" id="editDisplayName" maxlength="40" placeholder="Your display name">
+  <label for="editUsername">Username</label>
+  <input class="field" id="editUsername" maxlength="20" placeholder="username" autocomplete="off">
+  <p class="small-note">Username: 3–20 characters; letters, numbers and underscore only.</p>
+  <div class="actions">
+   <button id="saveProfileBtn" type="button">Save Changes</button>
+   <button class="secondary" id="cancelEditProfileBtn" type="button">Cancel</button>
+  </div>
+  <p class="notice" id="editProfileMessage" role="status"></p>
+ </div>
  <div class="stats">
   <button class="statbtn" id="myFollowersBtn">Followers: <b id="myFollowers">0</b></button>
   <button class="statbtn" id="myFollowingBtn">Following: <b id="myFollowing">0</b></button>
@@ -352,6 +368,7 @@ function updateAuthUI(){
  $('accountUsername').textContent=signedIn?(currentProfile?.username?'@'+currentProfile.username:(currentUser.email?.split('@')[0]||'User')):'—';
  if(!signedIn) updateNotificationBadge(0);
  $('profileHint').textContent=signedIn?'Your DAN.5 account and follow counts.':'Sign in to access your account and follow other creators.';
+ $('editProfileBtn').classList.toggle('hidden',!signedIn);
 }
 function makeUsername(user){
  const base=(user.email||'user').split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g,'').slice(0,16)||'user';
@@ -420,6 +437,63 @@ $('authForm').addEventListener('submit',async event=>{
   $('submitAuth').textContent=signupMode?'Create account':'Login';
  }
 });
+
+$('editProfileBtn').addEventListener('click',()=>{
+ if(!currentUser){alert('Please sign in first.');return;}
+ $('editDisplayName').value=currentProfile?.display_name||'';
+ $('editUsername').value=currentProfile?.username||'';
+ $('editProfileMessage').textContent='';
+ $('editProfilePanel').classList.remove('hidden');
+});
+$('cancelEditProfileBtn').addEventListener('click',()=>{
+ $('editProfilePanel').classList.add('hidden');
+});
+$('saveProfileBtn').addEventListener('click',saveProfileChanges);
+
+async function saveProfileChanges(){
+ if(!currentUser){alert('Please sign in first.');return;}
+ const displayName=$('editDisplayName').value.trim();
+ const username=$('editUsername').value.trim().toLowerCase();
+ const message=$('editProfileMessage');
+ const saveBtn=$('saveProfileBtn');
+ if(displayName.length<2||displayName.length>40){
+  message.textContent='Display name must be 2–40 characters.';
+  return;
+ }
+ if(!/^[a-z0-9_]{3,20}$/.test(username)){
+  message.textContent='Username must be 3–20 characters using letters, numbers or underscore.';
+  return;
+ }
+ saveBtn.disabled=true;
+ saveBtn.textContent='Saving…';
+ message.textContent='';
+ try{
+  requireClient();
+  const {data:existing,error:checkError}=await supabaseClient.from('profiles')
+   .select('id').eq('username',username).neq('id',currentUser.id).maybeSingle();
+  if(checkError) throw checkError;
+  if(existing){
+   message.textContent='This username is already taken. Choose another one.';
+   return;
+  }
+  const {data,error}=await supabaseClient.from('profiles')
+   .update({display_name:displayName,username:username})
+   .eq('id',currentUser.id)
+   .select('id,username,display_name,is_verified')
+   .single();
+  if(error) throw error;
+  currentProfile=data;
+  updateAuthUI();
+  $('editProfilePanel').classList.add('hidden');
+  alert('Profile updated successfully.');
+ }catch(error){
+  console.error('Profile update:',error);
+  message.textContent='Could not save profile: '+error.message;
+ }finally{
+  saveBtn.disabled=false;
+  saveBtn.textContent='Save Changes';
+ }
+}
 
 $('logoutBtn').addEventListener('click',async()=>{
  try{
