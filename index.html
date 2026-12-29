@@ -547,6 +547,87 @@ function renderPost(post){
   }
  });
 
+ // Only the author of a post can edit or delete their own post.
+ let editButton=null;
+ if(currentUser&&post.user_id===currentUser.id){
+  editButton=document.createElement('button');
+  editButton.type='button';
+  editButton.className='secondary';
+  editButton.textContent='Edit Post';
+
+  const editArea=document.createElement('div');
+  editArea.className='comment-area hidden';
+  editArea.style.marginTop='10px';
+
+  const editInput=document.createElement('textarea');
+  editInput.className='field';
+  editInput.rows=4;
+  editInput.maxLength=5000;
+  editInput.placeholder='Edit your post…';
+  editInput.value=post.content||'';
+  editInput.style.width='100%';
+  editInput.style.resize='vertical';
+
+  const editActions=document.createElement('div');
+  editActions.className='actions';
+
+  const saveEdit=document.createElement('button');
+  saveEdit.type='button';
+  saveEdit.textContent='Save Changes';
+
+  const cancelEdit=document.createElement('button');
+  cancelEdit.type='button';
+  cancelEdit.className='secondary';
+  cancelEdit.textContent='Cancel';
+
+  editActions.append(saveEdit,cancelEdit);
+  editArea.append(editInput,editActions);
+
+  editButton.addEventListener('click',()=>{
+   editInput.value=post.content||'';
+   editArea.classList.toggle('hidden');
+   if(!editArea.classList.contains('hidden')) editInput.focus();
+  });
+
+  cancelEdit.addEventListener('click',()=>{
+   editInput.value=post.content||'';
+   editArea.classList.add('hidden');
+  });
+
+  saveEdit.addEventListener('click',async()=>{
+   if(!currentUser||currentUser.id!==post.user_id){
+    alert('You can edit only your own post.');
+    return;
+   }
+   const newContent=editInput.value.trim();
+   if(!newContent&&!post.image_url){
+    alert('Write something before saving your post.');
+    return;
+   }
+   saveEdit.disabled=true;
+   saveEdit.textContent='Saving…';
+   try{
+    const {error}=await supabaseClient.from('posts')
+     .update({content:newContent})
+     .eq('id',post.id)
+     .eq('user_id',currentUser.id);
+    if(error) throw error;
+
+    post.content=newContent;
+    paragraph.textContent=newContent;
+    editArea.classList.add('hidden');
+    editButton.textContent='Edit Post';
+   }catch(error){
+    alert('Could not edit post: '+error.message);
+   }finally{
+    saveEdit.disabled=false;
+    saveEdit.textContent='Save Changes';
+   }
+  });
+
+  article.append(editArea);
+ }
+
  // Only the author of a post can see and use its delete control.
  let deleteButton=null;
  if(currentUser&&post.user_id===currentUser.id){
@@ -758,6 +839,7 @@ function renderPost(post){
  });
 
  actions.append(like,count,commentToggle);
+ if(editButton) actions.append(editButton);
  if(deleteButton) actions.append(deleteButton);
  article.append(actions,commentArea);
  return article;
