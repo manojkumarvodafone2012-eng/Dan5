@@ -709,7 +709,7 @@ function renderPost(post){
  time.textContent=new Date(post.created_at).toLocaleString();
 
  identity.append(name,time);
- head.append(avatar,identity);
+ head.append(postAvatar||avatar,identity);
 
  const paragraph=document.createElement('p');
  paragraph.textContent=post.content||'';
@@ -1295,7 +1295,7 @@ function renderVideo(video){
  author.style.cursor='pointer';author.title='Open profile';author.addEventListener('click',()=>openUserProfile(video.user_id));
  const clickableVideoAvatar=videoAvatar||avatar;clickableVideoAvatar.style.cursor='pointer';clickableVideoAvatar.title='Open profile';clickableVideoAvatar.addEventListener('click',()=>openUserProfile(video.user_id));
  const date=document.createElement('div');date.className='muted';date.style.fontSize='12px';date.textContent=new Date(video.created_at).toLocaleString();
- identity.append(author,date);head.append(avatar,identity);card.append(head);
+ identity.append(author,date);head.append(videoAvatar||avatar,identity);card.append(head);
  const caption=document.createElement('p');caption.className='video-caption';caption.textContent=video.caption||'';card.append(caption);
  const player=document.createElement('video');player.className='video-player';player.src=video.video_url;player.controls=true;player.playsInline=true;player.preload='metadata';card.append(player);
  const actions=document.createElement('div');actions.className='actions';
