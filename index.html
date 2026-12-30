@@ -667,6 +667,17 @@ async function restoreSession(){
  }
 }
 
+function applyAuthorAvatar(avatar,url,altText){
+ if(!url)return;
+ const photo=document.createElement('img');
+ photo.className='profile-photo';
+ photo.style.width='38px';photo.style.height='38px';
+ photo.src=url;photo.alt=altText||'Profile picture';photo.loading='lazy';
+ photo.onerror=()=>{photo.replaceWith(Object.assign(document.createElement('span'),{textContent:(altText||'U').trim().charAt(0).toUpperCase()}));};
+ avatar.replaceWith(photo);
+ return photo;
+}
+
 function renderPost(post){
  const article=document.createElement('article');
  article.className='panel post';
@@ -678,6 +689,7 @@ function renderPost(post){
  const avatar=document.createElement('div');
  avatar.className='avatar';
  avatar.textContent=(post.author_name||'U').trim().charAt(0).toUpperCase();
+ const postAvatar=applyAuthorAvatar(avatar,post.author_avatar_url,post.author_name);
 
  const identity=document.createElement('div');
  const name=document.createElement('b');
@@ -686,9 +698,10 @@ function renderPost(post){
  name.style.cursor='pointer';
  name.title='Open profile';
  name.addEventListener('click',()=>openUserProfile(post.user_id));
- avatar.style.cursor='pointer';
- avatar.title='Open profile';
- avatar.addEventListener('click',()=>openUserProfile(post.user_id));
+ const clickableAvatar=postAvatar||avatar;
+ clickableAvatar.style.cursor='pointer';
+ clickableAvatar.title='Open profile';
+ clickableAvatar.addEventListener('click',()=>openUserProfile(post.user_id));
 
  const time=document.createElement('div');
  time.className='muted';
@@ -1079,7 +1092,7 @@ async function loadPosts(){
   const postIds=data.map(post=>post.id);
 
   const [profileResult,likesResult]=await Promise.all([
-   supabaseClient.from('profiles').select('id,display_name,is_verified').in('id',ids),
+   supabaseClient.from('profiles').select('id,display_name,is_verified,avatar_url').in('id',ids),
    supabaseClient.from('likes').select('post_id,user_id').in('post_id',postIds)
   ]);
 
@@ -1088,9 +1101,11 @@ async function loadPosts(){
 
   const names={};
   const verified={};
+  const avatars={};
   (profileResult.data||[]).forEach(profile=>{
    names[profile.id]=profile.display_name;
    verified[profile.id]=!!profile.is_verified;
+   avatars[profile.id]=profile.avatar_url||null;
   });
 
   const likeRows=likesResult.data||[];
@@ -1098,6 +1113,7 @@ async function loadPosts(){
   data.forEach(post=>{
    post.author_name=names[post.user_id]||'DAN.5 User';
    post.author_verified=!!verified[post.user_id];
+   post.author_avatar_url=avatars[post.user_id]||null;
    const postLikes=likeRows.filter(row=>row.post_id===post.id);
    post.likeCount=postLikes.length;
    post.likedByMe=!!currentUser&&postLikes.some(row=>row.user_id===currentUser.id);
@@ -1272,12 +1288,12 @@ $('uploadVideoBtn').addEventListener('click',async()=>{
 function renderVideo(video){
  const card=document.createElement('article');card.className='panel video-card';card.id='video-'+video.id;
  const head=document.createElement('div');head.className='post-head';
- const avatar=document.createElement('div');avatar.className='avatar';avatar.textContent=(video.author_name||'D').trim().charAt(0).toUpperCase();
+ const avatar=document.createElement('div');avatar.className='avatar';avatar.textContent=(video.author_name||'D').trim().charAt(0).toUpperCase();const videoAvatar=applyAuthorAvatar(avatar,video.author_avatar_url,video.author_name);
  const identity=document.createElement('div');
  const author=document.createElement('b');author.textContent=video.author_name||'DAN.5 User';
  addVerifiedBadge(author,!!video.author_verified);
  author.style.cursor='pointer';author.title='Open profile';author.addEventListener('click',()=>openUserProfile(video.user_id));
- avatar.style.cursor='pointer';avatar.title='Open profile';avatar.addEventListener('click',()=>openUserProfile(video.user_id));
+ const clickableVideoAvatar=videoAvatar||avatar;clickableVideoAvatar.style.cursor='pointer';clickableVideoAvatar.title='Open profile';clickableVideoAvatar.addEventListener('click',()=>openUserProfile(video.user_id));
  const date=document.createElement('div');date.className='muted';date.style.fontSize='12px';date.textContent=new Date(video.created_at).toLocaleString();
  identity.append(author,date);head.append(avatar,identity);card.append(head);
  const caption=document.createElement('p');caption.className='video-caption';caption.textContent=video.caption||'';card.append(caption);
@@ -1321,7 +1337,7 @@ function renderVideo(video){
   try{
    const {data,error}=await supabaseClient.from('video_comments').select('id,user_id,content,created_at').eq('video_id',video.id).order('created_at',{ascending:true});if(error)throw error;
    const rows=data||[];const ids=[...new Set(rows.map(row=>row.user_id))];let profiles=[];
-   if(ids.length){const result=await supabaseClient.from('profiles').select('id,display_name,is_verified').in('id',ids);if(result.error)throw result.error;profiles=result.data||[];}
+   if(ids.length){const result=await supabaseClient.from('profiles').select('id,display_name,is_verified,avatar_url').in('id',ids);if(result.error)throw result.error;profiles=result.data||[];}
    const names={};profiles.forEach(person=>names[person.id]=person.display_name||'DAN.5 User');list.innerHTML='';
    if(!rows.length)list.innerHTML='<div class="small-note">No comments yet.</div>';
    rows.forEach(row=>{const item=document.createElement('div');item.className='comment-item';const top=document.createElement('div');top.className='comment-top';const name=document.createElement('b');name.textContent=names[row.user_id]||'DAN.5 User';const when=document.createElement('small');when.textContent=new Date(row.created_at).toLocaleString();top.append(name,when);const body=document.createElement('p');body.textContent=row.content;item.append(top,body);
@@ -1341,12 +1357,12 @@ async function loadVideos(){
   const rows=data||[];if(!rows.length){feed.innerHTML='<div class="empty">No videos yet. Upload the first DAN.5 Reel.</div>';return;}
   const ids=[...new Set(rows.map(row=>row.user_id))];const videoIds=rows.map(row=>row.id);
   const [profilesResult,likesResult]=await Promise.all([
-   supabaseClient.from('profiles').select('id,display_name,is_verified').in('id',ids),
+   supabaseClient.from('profiles').select('id,display_name,is_verified,avatar_url').in('id',ids),
    supabaseClient.from('video_likes').select('video_id,user_id').in('video_id',videoIds)
   ]);
   if(profilesResult.error)throw profilesResult.error;if(likesResult.error)throw likesResult.error;
-  const names={};const verified={};(profilesResult.data||[]).forEach(person=>{names[person.id]=person.display_name||'DAN.5 User';verified[person.id]=!!person.is_verified;});const likes=likesResult.data||[];
-  feed.innerHTML='';rows.forEach(video=>{video.author_name=names[video.user_id]||'DAN.5 User';video.author_verified=!!verified[video.user_id];const own=likes.filter(row=>row.video_id===video.id);video.likeCount=own.length;video.likedByMe=!!currentUser&&own.some(row=>row.user_id===currentUser.id);feed.append(renderVideo(video));});
+  const names={};const verified={};const avatars={};(profilesResult.data||[]).forEach(person=>{names[person.id]=person.display_name||'DAN.5 User';verified[person.id]=!!person.is_verified;avatars[person.id]=person.avatar_url||null;});const likes=likesResult.data||[];
+  feed.innerHTML='';rows.forEach(video=>{video.author_name=names[video.user_id]||'DAN.5 User';video.author_verified=!!verified[video.user_id];video.author_avatar_url=avatars[video.user_id]||null;const own=likes.filter(row=>row.video_id===video.id);video.likeCount=own.length;video.likedByMe=!!currentUser&&own.some(row=>row.user_id===currentUser.id);feed.append(renderVideo(video));});
  }catch(error){feed.innerHTML='';const failure=document.createElement('div');failure.className='empty';failure.textContent='Videos could not load: '+error.message;feed.append(failure);}
 }
 
@@ -1465,14 +1481,14 @@ async function loadUserProfileContent(type){
    const ids=rows.map(row=>row.id);
    const likes=await fetchLikesInBatches('likes','post_id',ids);
    target.innerHTML='';
-   rows.forEach(post=>{post.author_name=viewedProfileData?.display_name||'DAN.5 User';post.author_verified=!!viewedProfileData?.is_verified;const own=likes.filter(row=>row.post_id===post.id);post.likeCount=own.length;post.likedByMe=!!currentUser&&own.some(row=>row.user_id===currentUser.id);target.append(renderPost(post));});
+   rows.forEach(post=>{post.author_name=viewedProfileData?.display_name||'DAN.5 User';post.author_verified=!!viewedProfileData?.is_verified;post.author_avatar_url=viewedProfileData?.avatar_url||null;const own=likes.filter(row=>row.post_id===post.id);post.likeCount=own.length;post.likedByMe=!!currentUser&&own.some(row=>row.user_id===currentUser.id);target.append(renderPost(post));});
   }else{
    const rows=await fetchAllRows('videos','id,user_id,video_url,caption,created_at',viewedProfileId);
    if(!rows.length){target.innerHTML='<div class="empty">No videos yet.</div>';return;}
    const ids=rows.map(row=>row.id);
    const likes=await fetchLikesInBatches('video_likes','video_id',ids);
    target.innerHTML='';
-   rows.forEach(video=>{video.author_name=viewedProfileData?.display_name||'DAN.5 User';video.author_verified=!!viewedProfileData?.is_verified;const own=likes.filter(row=>row.video_id===video.id);video.likeCount=own.length;video.likedByMe=!!currentUser&&own.some(row=>row.user_id===currentUser.id);target.append(renderVideo(video));});
+   rows.forEach(video=>{video.author_name=viewedProfileData?.display_name||'DAN.5 User';video.author_verified=!!viewedProfileData?.is_verified;video.author_avatar_url=viewedProfileData?.avatar_url||null;const own=likes.filter(row=>row.video_id===video.id);video.likeCount=own.length;video.likedByMe=!!currentUser&&own.some(row=>row.user_id===currentUser.id);target.append(renderVideo(video));});
   }
  }catch(error){
   target.innerHTML='';const failure=document.createElement('div');failure.className='empty';failure.textContent=(type==='posts'?'Posts':'Videos')+' could not load: '+error.message;target.append(failure);
