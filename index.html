@@ -34,7 +34,6 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .hero{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px}
 .hero h1{font-size:clamp(24px,4vw,38px);margin:0 0 6px}
 .hero p{margin:0;color:var(--muted)}
-.mascot{width:78px;height:78px;object-fit:contain}
 .composer{display:flex;gap:10px;margin:14px 0}
 .composer input{flex:1;min-width:0}
 .field{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:#07182b;color:var(--text);outline:none}
@@ -93,7 +92,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .post-image{display:block;width:auto;max-width:100%;max-height:560px;object-fit:contain;margin:12px 0;border-radius:14px;border:1px solid var(--line)}
 .video-picker{display:grid;gap:8px;margin:12px 0}.video-picker input{width:100%;padding:10px;border:1px dashed var(--line);border-radius:12px;background:#07182b;color:var(--muted)}.video-preview{display:none;width:100%;max-height:420px;background:#000;border-radius:14px}.video-player{display:block;width:100%;max-height:620px;background:#000;border-radius:14px;margin:12px 0}.video-card{margin-top:14px}.video-caption{white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:980px){.layout{grid-template-columns:190px minmax(0,1fr)}.right{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:14px}.right .panel{height:max-content}}
-@media(max-width:650px){.shell{padding:12px;padding-bottom:100px}.top{align-items:flex-start}.brand{font-size:21px}.layout{display:block}.side{display:none}.right{display:block;margin-top:14px}.mobile-nav{position:sticky;bottom:8px;z-index:5;display:flex;justify-content:space-around;margin-top:14px;padding:8px;background:#0a1b30ed;border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(12px)}.mobile-nav button{padding:9px 10px;background:transparent;color:var(--muted)}.mobile-nav button.active{color:var(--cyan)}.hero{align-items:flex-start}.mascot{width:60px;height:60px}.status .pill{font-size:12px}.person{align-items:flex-start}.person button{padding:9px 11px}}
+@media(max-width:650px){.shell{padding:12px;padding-bottom:100px}.top{align-items:flex-start}.brand{font-size:21px}.layout{display:block}.side{display:none}.right{display:block;margin-top:14px}.mobile-nav{position:sticky;bottom:8px;z-index:5;display:flex;justify-content:space-around;margin-top:14px;padding:8px;background:#0a1b30ed;border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(12px)}.mobile-nav button{padding:9px 10px;background:transparent;color:var(--muted)}.mobile-nav button.active{color:var(--cyan)}.hero{align-items:flex-start}.status .pill{font-size:12px}.person{align-items:flex-start}.person button{padding:9px 11px}}
+
+.story-section{margin-bottom:16px}.story-tray{display:flex;gap:12px;overflow-x:auto;padding:10px 2px 4px;scrollbar-width:thin}.story-chip{flex:0 0 76px;max-width:76px;text-align:center;background:transparent;color:var(--text);padding:4px;border:0}.story-ring{width:64px;height:64px;border-radius:50%;padding:3px;margin:0 auto 5px;background:linear-gradient(135deg,#4388ff,#39d5ef);display:grid;place-items:center}.story-ring img{width:58px;height:58px;border-radius:50%;object-fit:cover;border:2px solid #071426}.story-chip small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted);font-size:11px}.story-viewer{position:fixed;inset:0;z-index:60;background:#020814f5;display:none;align-items:center;justify-content:center;padding:16px}.story-viewer.open{display:flex}.story-viewer-inner{width:min(100%,460px);height:min(88vh,780px);position:relative;background:#071426;border:1px solid #285577;border-radius:18px;overflow:hidden;display:flex;align-items:center;justify-content:center}.story-viewer-inner img,.story-viewer-inner video{width:100%;height:100%;object-fit:contain}.story-viewer-head{position:absolute;z-index:2;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;text-shadow:0 1px 5px #000}.story-viewer-head button{background:#102944;color:white}.story-chip:focus-visible{outline:2px solid var(--cyan);border-radius:12px}
 </style>
 </head>
 <body>
@@ -120,15 +121,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <button data-page="notifications">♧ Notifications <span class="nav-badge hidden" id="desktopNotifBadge">0</span></button>
   <button data-page="profile">◎ Profile</button>
  </nav>
- <p class="muted" style="font-size:12px;margin-top:25px">A place to connect, create and share.</p>
 </aside>
 
 <main>
-<section class="panel hero">
- <div><h1>Welcome to DAN.5</h1><p>Your space to connect, create and share.</p></div>
- <img class="mascot" src="ice.png" alt="ICE mascot">
-</section>
-
 <section class="panel authbox hidden" id="authBox">
  <h3 id="authTitle">Login to DAN.5</h3>
  <p class="muted" id="authHint">Use your registered email and password.</p>
@@ -146,8 +141,12 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </section>
 
 <section id="homePage">
- <section class="panel">
-  <h3>Create a post</h3>
+ <section class="panel story-section">
+  <div class="section-title"><div><h3 style="margin:0">Stories</h3><p class="small-note">Stories from people you follow</p></div><span class="small-note" id="storyStatus"></span></div>
+  <div id="storyTray" class="story-tray"><div class="small-note">Loading stories…</div></div>
+ </section>
+ <section class="panel hidden" id="postComposerPanel">
+  <div class="section-title"><h3>Create a post</h3><button class="secondary" id="closePostComposer" type="button">Close</button></div>
   <div class="composer">
    <input id="postText" class="field" placeholder="Write a caption…">
    <button id="postBtn">Post</button>
@@ -165,8 +164,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </section>
 
 <section id="explorePage" class="panel hidden">
- <h2>Explore people</h2>
- <p class="muted">Search creators by username or display name.</p>
+ <h2>Search</h2>
+ <p class="muted">Find people by username or display name.</p>
  <div class="composer">
   <input id="userSearch" class="field" placeholder="Search people…">
   <button id="searchBtn">Search</button>
@@ -177,8 +176,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
 <section id="videosPage" class="panel hidden">
  <h2>Reels</h2>
- <p class="muted">Share short videos with the DAN.5 community.</p>
- <div class="video-picker">
+ <div id="videoComposer" class="video-picker hidden">
+  <button class="secondary" id="closeVideoComposer" type="button">Close uploader</button>
   <label class="small-note" for="videoFile">Choose a video (MP4, WebM or OGG; max 50 MB)</label>
   <input id="videoFile" type="file" accept="video/mp4,video/webm,video/ogg">
   <video id="videoPreview" class="video-preview" controls playsinline></video>
@@ -191,7 +190,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </section>
 
 <section id="notificationsPage" class="panel hidden">
- <div class="section-title"><div><h2>Notifications</h2><p class="muted">Your follows and post likes appear here.</p></div><button class="secondary" id="markAllRead">Mark all as read</button></div>
+ <div class="section-title"><div><h2>Notifications</h2><p class="muted">Your notifications.</p></div><button class="secondary" id="markAllRead">Mark all as read</button></div>
  <p class="notice" id="notificationMessage" aria-live="polite"></p>
  <div id="notificationList"><div class="empty">Sign in to view notifications.</div></div>
 </section>
@@ -266,19 +265,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </section>
 </main>
 
-<aside class="right">
- <section class="panel">
-  <h3>Account</h3>
-  <div class="stat"><span class="muted">Status</span><b id="accountStatus">Guest</b></div>
-  <div class="stat"><span class="muted">Username</span><b id="accountUsername">—</b></div>
-  <p class="muted" style="font-size:12px">Sign in to access your account.</p>
- </section>
- <section class="panel">
-  <h3>About DAN.5</h3>
-  <p class="muted">Connect • Create • Share</p>
-  <p class="muted" style="font-size:12px">Login, posts, photos, likes, comments and basic follow features are connected. Video features are coming later.</p>
- </section>
-</aside>
+
 </div>
 
 <nav class="mobile-nav">
@@ -295,8 +282,11 @@ button:disabled{opacity:.5;cursor:not-allowed}
  <div class="section-title"><h2 style="margin:0">Create</h2><button class="secondary" id="closeCreateSheet" type="button">Close</button></div>
  <button class="sheet-option" id="chooseCreatePost" type="button"><span class="option-icon">▧</span><span><b>Create Post</b><small>Share a photo or write a post</small></span></button>
  <button class="sheet-option" id="chooseCreateVideo" type="button"><span class="option-icon">▶</span><span><b>Upload Video</b><small>Share a DAN.5 Reel</small></span></button>
+ <button class="sheet-option" id="chooseCreateStory" type="button"><span class="option-icon">◉</span><span><b>Add Story</b><small>Share a photo or short video for 24 hours</small></span></button>
+ <input id="storyFile" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" hidden>
 </section>
 </div>
+<div class="story-viewer" id="storyViewer" role="dialog" aria-modal="true" aria-label="Story viewer"><div class="story-viewer-inner"><div class="story-viewer-head"><b id="storyViewerName">Story</b><button type="button" id="closeStoryViewer">Close</button></div><div id="storyViewerMedia" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center"></div></div></div>
 
 <script>
 'use strict';
@@ -329,7 +319,14 @@ function setPage(page){
  ['home','explore','videos','notifications','profile'].forEach(name=>{
   $(name+'Page').classList.toggle('hidden',name!==page);
  });
- function closeCreateSheet(){
+ document.querySelectorAll('[data-page]').forEach(btn=>{
+  btn.classList.toggle('active',btn.dataset.page===page);
+ });
+ if(page==='profile'&&currentUser) openUserProfile(currentUser.id);
+ if(page==='notifications') loadNotifications();
+ if(page==='videos') loadVideos();
+}
+function closeCreateSheet(){
  $('createSheet').classList.remove('open');
  $('createOverlay').classList.remove('open');
  $('openCreateSheet').setAttribute('aria-expanded','false');
@@ -342,21 +339,21 @@ function openCreateSheet(){
 $('openCreateSheet').addEventListener('click',openCreateSheet);
 $('closeCreateSheet').addEventListener('click',closeCreateSheet);
 $('createOverlay').addEventListener('click',closeCreateSheet);
+$('closePostComposer').addEventListener('click',()=>$('postComposerPanel').classList.add('hidden'));
+$('closeVideoComposer').addEventListener('click',()=>$('videoComposer').classList.add('hidden'));
 $('chooseCreatePost').addEventListener('click',()=>{
- closeCreateSheet();setPage('home');
+ closeCreateSheet();setPage('home');$('postComposerPanel').classList.remove('hidden');
  setTimeout(()=>{ $('postText').scrollIntoView({behavior:'smooth',block:'center'});$('postText').focus({preventScroll:true}); },120);
 });
 $('chooseCreateVideo').addEventListener('click',()=>{
- closeCreateSheet();setPage('videos');
+ closeCreateSheet();setPage('videos');$('videoComposer').classList.remove('hidden');
  setTimeout(()=>{ $('videoFile').scrollIntoView({behavior:'smooth',block:'center'}); },120);
 });
-document.querySelectorAll('[data-page]').forEach(btn=>{
-  btn.classList.toggle('active',btn.dataset.page===page);
- });
- if(page==='profile'&&currentUser) openUserProfile(currentUser.id);
- if(page==='notifications') loadNotifications();
- if(page==='videos') loadVideos();
-}
+$('chooseCreateStory').addEventListener('click',()=>{
+ closeCreateSheet();
+ if(!currentUser){showAuth(true);setMessage('Please log in to add a story.',true);return;}
+ $('storyFile').click();
+});
 document.querySelectorAll('[data-page]').forEach(btn=>{
  btn.addEventListener('click',()=>setPage(btn.dataset.page));
 });
@@ -458,6 +455,7 @@ $('authForm').addEventListener('submit',async event=>{
     updateAuthUI();
     showAuth(false);
     await loadPosts();
+    await loadStories();
     await refreshNotificationBadge();
     await refreshMyProfile();
    }else{
@@ -473,6 +471,7 @@ $('authForm').addEventListener('submit',async event=>{
    updateAuthUI();
    showAuth(false);
    await loadPosts();
+   await loadStories();
    await refreshMyProfile();
   }
  }catch(error){
@@ -654,6 +653,7 @@ async function restoreSession(){
   }
   updateAuthUI();
   await loadPosts();
+  await loadStories();
   await refreshNotificationBadge();
   if(currentUser) await refreshMyProfile();
  }catch(error){
@@ -677,6 +677,73 @@ function applyAuthorAvatar(avatar,url,altText){
  avatar.replaceWith(photo);
  return photo;
 }
+
+
+let storyRows=[];
+let storySignedUrls=[];
+function clearStoryViewer(){
+ const media=$('storyViewerMedia'); if(media) media.innerHTML='';
+ $('storyViewer').classList.remove('open');
+}
+$('closeStoryViewer').addEventListener('click',clearStoryViewer);
+$('storyViewer').addEventListener('click',e=>{if(e.target===$('storyViewer'))clearStoryViewer();});
+async function loadStories(){
+ const tray=$('storyTray'); if(!tray)return;
+ tray.innerHTML='';
+ if(!currentUser){tray.innerHTML='<div class="small-note">Sign in to see stories from people you follow.</div>';return;}
+ try{
+  const {data:following,error:followError}=await supabaseClient.from('follows').select('following_id').eq('follower_id',currentUser.id);
+  if(followError)throw followError;
+  const ids=[...new Set((following||[]).map(x=>x.following_id))];
+  if(!ids.length){tray.innerHTML='<div class="small-note">Follow people to see their stories here.</div>';return;}
+  const {data:rows,error}=await supabaseClient.from('stories').select('id,user_id,media_path,media_type,caption,created_at,expires_at').in('user_id',ids).gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false});
+  if(error)throw error;
+  if(!rows?.length){tray.innerHTML='<div class="small-note">No active stories from people you follow.</div>';return;}
+  const userIds=[...new Set(rows.map(r=>r.user_id))];
+  const {data:profiles,error:profileError}=await supabaseClient.from('profiles').select('id,display_name,username,avatar_url').in('id',userIds);
+  if(profileError)throw profileError;
+  const byId={};(profiles||[]).forEach(p=>byId[p.id]=p);
+  const latest={};rows.forEach(r=>{if(!latest[r.user_id])latest[r.user_id]=r;});
+  for(const [uid,row] of Object.entries(latest)){
+   const {data:urlData,error:urlError}=await supabaseClient.storage.from('dan5-stories').createSignedUrl(row.media_path,3600);
+   if(urlError)throw urlError;
+   const profile=byId[uid]||{};
+   const chip=document.createElement('button');chip.type='button';chip.className='story-chip';
+   const ring=document.createElement('span');ring.className='story-ring';
+   const avatar=document.createElement('img');avatar.alt='';avatar.src=profile.avatar_url||'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"%3E%3Crect width="64" height="64" fill="%231c4770"/%3E%3Ctext x="50%25" y="58%25" text-anchor="middle" font-size="30" fill="%2339d5ef"%3ED%3C/text%3E%3C/svg%3E';ring.append(avatar);
+   const label=document.createElement('small');label.textContent=profile.display_name||profile.username||'DAN.5 User';chip.append(ring,label);
+   chip.addEventListener('click',()=>openStory(row,profile,urlData.signedUrl));tray.append(chip);
+  }
+ }catch(error){tray.innerHTML='';const msg=document.createElement('div');msg.className='small-note';msg.textContent='Stories could not load: '+error.message;tray.append(msg);}
+}
+function openStory(row,profile,url){
+ const holder=$('storyViewerMedia');holder.innerHTML='';
+ let media;
+ if(row.media_type==='video'){media=document.createElement('video');media.controls=true;media.autoplay=true;media.playsInline=true;}else{media=document.createElement('img');media.alt=profile.display_name||'Story';}
+ media.src=url;holder.append(media);
+ $('storyViewerName').textContent=profile.display_name||profile.username||'DAN.5 User';
+ $('storyViewer').classList.add('open');
+}
+$('storyFile').addEventListener('change',async()=>{
+ const file=$('storyFile').files?.[0]; if(!file)return;
+ $('storyFile').value='';
+ if(!currentUser){showAuth(true);return;}
+ const allowed=['image/jpeg','image/png','image/webp','video/mp4','video/webm'];
+ if(!allowed.includes(file.type)){alert('Choose JPG, PNG, WebP, MP4 or WebM.');return;}
+ if(file.size>50*1024*1024){alert('Story file must be 50 MB or smaller.');return;}
+ $('storyStatus').textContent='Uploading…';
+ let path=null;
+ try{
+  const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');
+  path=currentUser.id+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;
+  const {error:uploadError}=await supabaseClient.storage.from('dan5-stories').upload(path,file,{contentType:file.type,upsert:false});
+  if(uploadError)throw uploadError;
+  const {error:insertError}=await supabaseClient.from('stories').insert({user_id:currentUser.id,media_path:path,media_type:file.type.startsWith('video/')?'video':'image'});
+  if(insertError)throw insertError;
+  $('storyStatus').textContent='Story added';
+  await loadStories();
+ }catch(error){if(path)await supabaseClient.storage.from('dan5-stories').remove([path]);$('storyStatus').textContent='';alert('Story upload failed: '+error.message);}
+});
 
 function renderPost(post){
  const article=document.createElement('article');
@@ -1585,6 +1652,7 @@ function createPersonCard(profile,followedByMe=false,showFollow=true){
 
     await searchPeople();
     await refreshMyProfile();
+    await loadStories();
 
     if(!$('profileLists').classList.contains('hidden')){
      const title=$('listTitle').dataset.type;
@@ -1899,6 +1967,7 @@ async function initialize(){
       console.error('Session profile:',error);
      }
      await loadPosts();
+     await loadStories();
      await refreshNotificationBadge();
     },0);
    }else{
